@@ -147,6 +147,7 @@ function App() {
   const [signupError, setSignupError] = useState("");
   const [signupSuccess, setSignupSuccess] = useState("");
   const [signupLoading, setSignupLoading] = useState(false);
+  const [uploadingPhotoFor, setUploadingPhotoFor] = useState(null);
 
   useEffect(() => {
     async function loadData() {
@@ -786,6 +787,47 @@ function App() {
     }
   }
 
+  async function handlePhotoUpload(event, dayId, itemId) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploadingPhotoFor(`${dayId}-${itemId}`);
+
+    try {
+      const formData = new FormData();
+      formData.append("photo", file);
+
+      const response = await fetch("/api/upload-photo", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error("Photo upload failed.");
+      }
+
+      const data = await response.json();
+
+      // Update the admin draft with the new photo URL
+      setAdminDraft((current) =>
+        current.map((day) =>
+          day.id === dayId
+            ? {
+                ...day,
+                items: day.items.map((item) =>
+                  item.id === itemId ? { ...item, photo: data.url } : item,
+                ),
+              }
+            : day,
+        ),
+      );
+    } catch (error) {
+      setAdminError(getApiErrorMessage(error, "Photo upload failed."));
+    } finally {
+      setUploadingPhotoFor(null);
+    }
+  }
+
   function renderLoginSection() {
     const isLoginMode = authMode === "login";
 
@@ -994,6 +1036,25 @@ function App() {
                             handleAdminItemChange(day.id, item.id, "description", event.target.value)
                           }
                         />
+                      </label>
+                      <label className="full-width">
+                        Photo
+                        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(event) => handlePhotoUpload(event, day.id, item.id)}
+                            disabled={uploadingPhotoFor === `${day.id}-${item.id}`}
+                          />
+                          {item.photo && (
+                            <img
+                              src={item.photo}
+                              alt={item.name}
+                              style={{ width: "60px", height: "60px", objectFit: "cover", borderRadius: "8px" }}
+                            />
+                          )}
+                          {uploadingPhotoFor === `${day.id}-${item.id}` && <p>Uploading...</p>}
+                        </div>
                       </label>
                     </div>
                   ))}
