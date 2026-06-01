@@ -31,6 +31,7 @@ const routes = {
   about: "#/about",
   login: "#/login",
   admin: "#/admin",
+  adminOrders: "#/admin/orders",
 };
 
 function formatMoney(value) {
@@ -107,8 +108,24 @@ function readRouteFromHash() {
 }
 
 async function fetchJson(url, options) {
-  const response = await fetch(url, options);
-  const data = await response.json();
+  // Resolve API base: when running dev frontend on Vite (different port),
+  // point requests to the backend server port so we don't fetch index.html.
+  const devBackendPort = "8788";
+  const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  const runningOnVitePort = isLocalhost && (window.location.port && window.location.port.startsWith("417"));
+  const base = runningOnVitePort ? `http://localhost:${devBackendPort}` : "";
+
+  const response = await fetch(base + url, options);
+
+  const text = await response.text();
+
+  // Try to parse JSON, otherwise throw helpful error including the returned text.
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch (err) {
+    throw new Error(`Expected JSON response but received: ${text.slice(0, 200)}`);
+  }
 
   if (!response.ok) {
     throw new Error(data.error || "Request failed.");
@@ -154,7 +171,7 @@ function App() {
 
   useEffect(() => {
     async function loadOrdersIfAdmin() {
-      if (currentRoute !== routes.admin || !user?.isAdmin) return;
+      if (currentRoute !== routes.adminOrders || !user?.isAdmin) return;
       setOrdersLoading(true);
       setOrdersError("");
 
@@ -171,6 +188,7 @@ function App() {
     loadOrdersIfAdmin();
   }, [currentRoute, user]);
 
+  useEffect(() => {
     async function loadData() {
       try {
         const data = await fetchJson("/api/menu");
@@ -957,114 +975,6 @@ function App() {
           <h2>Edit the live menu and order settings.</h2>
         </div>
 
-        <div className="admin-orders">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3>Orders</h3>
-            <button
-              type="button"
-              className="link-button"
-              onClick={async () => {
-                setOrdersLoading(true);
-                try {
-                  const data = await fetchJson("/api/orders");
-                  setOrders(Array.isArray(data.orders) ? data.orders : []);
-                } catch (err) {
-                  setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
-                } finally {
-                  setOrdersLoading(false);
-                }
-              }}
-            >
-              Refresh
-            </button>
-          </div>
-
-          {ordersLoading ? (
-            <p>Loading orders...</p>
-          ) : ordersError ? (
-            <p className="status error">{ordersError}</p>
-          ) : (
-            <>
-              <h4>Today's orders</h4>
-              <table className="orders-table">
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Customer</th>
-                    <th>Phone</th>
-                    <th>Items</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    const todayKey = new Date().toISOString().slice(0, 10);
-                    const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
-
-                    if (!todays.length) {
-                      return (
-                        <tr>
-                          <td colSpan={5}>No orders received today.</td>
-                        </tr>
-                      );
-                    }
-
-                    return todays.map((o) => (
-                      <tr key={o.id}>
-                        <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
-                        <td>{o.customer?.customerName}</td>
-                        <td>{o.customer?.phone}</td>
-                        <td>{o.items?.reduce((s, i) => s + (i.quantity || 0), 0)}</td>
-                        <td>{formatMoney(o.total)}</td>
-                      </tr>
-                    ));
-                  })()}
-                </tbody>
-              </table>
-
-              <h4 style={{ marginTop: 16 }}>Daily summary</h4>
-              <table className="orders-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Orders</th>
-                    <th>Total earned</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    if (!orders.length) {
-                      return (
-                        <tr>
-                          <td colSpan={3}>No orders yet.</td>
-                        </tr>
-                      );
-                    }
-
-                    const grouped = orders.reduce((acc, o) => {
-                      const key = o.createdAt ? o.createdAt.slice(0, 10) : "unknown";
-                      acc[key] = acc[key] || { count: 0, total: 0 };
-                      acc[key].count += 1;
-                      acc[key].total += Number(o.total || 0);
-                      return acc;
-                    }, {});
-
-                    return Object.keys(grouped)
-                      .sort((a, b) => b.localeCompare(a))
-                      .map((dateKey) => (
-                        <tr key={dateKey}>
-                          <td>{formatDateLabel(dateKey)}</td>
-                          <td>{grouped[dateKey].count}</td>
-                          <td>{formatMoney(grouped[dateKey].total)}</td>
-                        </tr>
-                      ));
-                  })()}
-                </tbody>
-              </table>
-            </>
-          )}
-        </div>
-
         <form className="admin-form" onSubmit={handleAdminSave}>
           <label>
             Admin passcode
@@ -1203,6 +1113,125 @@ function App() {
     );
   }
 
+  function renderAdminOrdersSection() {
+    return (
+      <section className="admin-shell page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">Orders</p>
+          <h2>Orders received</h2>
+        </div>
+
+        <div className="admin-orders">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <h3>Orders</h3>
+            <button
+              type="button"
+              className="link-button"
+              onClick={async () => {
+                setOrdersLoading(true);
+                try {
+                  const data = await fetchJson("/api/orders");
+                  setOrders(Array.isArray(data.orders) ? data.orders : []);
+                } catch (err) {
+                  setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
+                } finally {
+                  setOrdersLoading(false);
+                }
+              }}
+            >
+              Refresh
+            </button>
+          </div>
+
+          {ordersLoading ? (
+            <p>Loading orders...</p>
+          ) : ordersError ? (
+            <p className="status error">{ordersError}</p>
+          ) : (
+            <>
+              <h4>Today's orders</h4>
+              <table className="orders-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const todayKey = new Date().toISOString().slice(0, 10);
+                    const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
+
+                    if (!todays.length) {
+                      return (
+                        <tr>
+                          <td colSpan={5}>No orders received today.</td>
+                        </tr>
+                      );
+                    }
+
+                    return todays.map((o) => (
+                      <tr key={o.id}>
+                        <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
+                        <td>{o.customer?.customerName}</td>
+                        <td>{o.customer?.phone}</td>
+                        <td>{o.items?.reduce((s, i) => s + (i.quantity || 0), 0)}</td>
+                        <td>{formatMoney(o.total)}</td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
+
+              <h4 style={{ marginTop: 16 }}>Daily summary</h4>
+              <table className="orders-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Orders</th>
+                    <th>Total earned</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    if (!orders.length) {
+                      return (
+                        <tr>
+                          <td colSpan={3}>No orders yet.</td>
+                        </tr>
+                      );
+                    }
+
+                    const grouped = orders.reduce((acc, o) => {
+                      const key = o.createdAt ? o.createdAt.slice(0, 10) : "unknown";
+                      acc[key] = acc[key] || { count: 0, total: 0 };
+                      acc[key].count += 1;
+                      acc[key].total += Number(o.total || 0);
+                      return acc;
+                    }, {});
+
+                    return Object.keys(grouped)
+                      .sort((a, b) => b.localeCompare(a))
+                      .map((dateKey) => (
+                        <tr key={dateKey}>
+                          <td>{formatDateLabel(dateKey)}</td>
+                          <td>{grouped[dateKey].count}</td>
+                          <td>{formatMoney(grouped[dateKey].total)}</td>
+                        </tr>
+                      ));
+                  })()}
+                </tbody>
+              </table>
+            </>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   function renderFooter() {
     return (
       <footer className="site-footer">
@@ -1245,6 +1274,8 @@ function App() {
         return renderAboutSection();
       case routes.login:
         return renderLoginSection();
+      case routes.adminOrders:
+        return renderAdminOrdersSection();
       case routes.admin:
         return renderAdminSection();
       case routes.home:
@@ -1286,7 +1317,10 @@ function App() {
           <a href={routes.work}>For Work</a>
           <a href={routes.order}>Order</a>
           <a href={routes.location}>Location</a>
-          {user?.isAdmin ? <a href={routes.admin}>Admin</a> : null}
+          {user?.isAdmin ? <>
+            <a href={routes.admin}>Admin</a>
+            <a href={routes.adminOrders}>Orders</a>
+          </> : null}
           {user ? (
             <button
               type="button"
