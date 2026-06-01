@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "id": "user-1780347926031",
+    "email": "manojaryal4all@gmail.com",
+    "passwordHash": "7b9fa05cdaac3eb7b6f8f57b0eec2abfd93ed2e991af31d85d5f9852cf16c5e4c7a0961de7fa701b6ffc83174d1ae51b82c0cbdfc25f6b2131aebe57e2cfe272",
+    "salt": "1867883c9d5e6fc8f80be6197966b485",
+    "verified": true,
+    "verificationToken": null,
+    "isAdmin": false,
+    "token": "mpvp85zh-beww763m"
+  }
+]

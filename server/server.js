@@ -4,8 +4,6 @@ import { existsSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
-import crypto from "node:crypto";
-import nodemailer from "nodemailer";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,58 +12,8 @@ const menuFilePath = path.join(projectRoot, "server", "data", "menu.json");
 const ordersFilePath = path.join(projectRoot, "server", "data", "orders.json");
 const distDir = path.join(projectRoot, "dist");
 const adminPasscode = process.env.ADMIN_PASSCODE || "bhancha6-admin";
-const adminUser = process.env.ADMIN_USER || "admin";
-// Simple in-memory token store for logged-in admin clients (ephemeral)
-const adminTokens = new Map();
 const port = Number(process.env.PORT || 8787);
 const uploadDir = path.join(projectRoot, "server", "uploads");
-const usersFilePath = path.join(projectRoot, "server", "data", "users.json");
-
-async function ensureUsersFile() {
-  try {
-    await readJson(usersFilePath);
-  } catch {
-    await writeJson(usersFilePath, []);
-  }
-}
-
-function hashPassword(password, salt = null) {
-  const usedSalt = salt || crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, usedSalt, 64).toString("hex");
-  return { salt: usedSalt, hash: derived };
-}
-
-function verifyPassword(password, salt, hash) {
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return crypto.timingSafeEqual(Buffer.from(derived, "hex"), Buffer.from(hash, "hex"));
-}
-
-async function sendVerificationEmail(toEmail, verificationUrl) {
-  const smtpHost = process.env.SMTP_HOST;
-  if (!smtpHost) {
-    // SMTP not configured; caller will receive verification URL in the response for testing
-    return false;
-  }
-
-  const transporter = nodemailer.createTransport({
-    host: smtpHost,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: process.env.SMTP_USER
-      ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-      : undefined,
-  });
-
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || 'no-reply@example.com',
-    to: toEmail,
-    subject: 'Verify your email',
-    text: `Please verify your email by visiting: ${verificationUrl}`,
-    html: `<p>Please verify your email by visiting: <a href="${verificationUrl}">${verificationUrl}</a></p>`,
-  });
-
-  return true;
-}
 
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
@@ -168,122 +116,6 @@ const server = createServer(async (request, response) => {
       return;
     }
 
-    if (request.method === "POST" && url.pathname === "/api/login") {
-      const body = await parseRequestBody(request);
-      const identifier = (body.email || body.username || "").toString().trim().toLowerCase();
-
-      if (identifier === "admin") {
-        const passcode = (body.passcode || "").toString();
-        if (passcode === adminPasscode) {
-          const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-          adminTokens.set(token, true);
-          sendJson(response, 200, { isAdmin: true, token, email: "admin" });
-          return;
-        }
-
-        sendJson(response, 401, { error: "Invalid admin passcode." });
-        return;
-      }
-
-      if (body.email && body.password) {
-        await ensureUsersFile();
-        const users = await readJson(usersFilePath);
-        const user = users.find((u) => u.email === (body.email || "").toString().toLowerCase());
-
-        if (!user) {
-          sendJson(response, 401, { error: "Invalid email or password." });
-          return;
-        }
-
-        if (!user.verified) {
-          sendJson(response, 401, { error: "Email not verified." });
-          return;
-        }
-
-        const ok = verifyPassword((body.password || "").toString(), user.salt, user.passwordHash);
-        if (!ok) {
-          sendJson(response, 401, { error: "Invalid email or password." });
-          return;
-        }
-
-        const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-        user.token = token;
-        await writeJson(usersFilePath, users);
-        if (user.isAdmin) {
-          adminTokens.set(token, true);
-        }
-
-        sendJson(response, 200, { isAdmin: Boolean(user.isAdmin), token, email: user.email });
-        return;
-      }
-
-      sendJson(response, 400, { error: "Email/password required for login." });
-      return;
-    }
-
-    if (request.method === "POST" && url.pathname === "/api/signup") {
-      const body = await parseRequestBody(request);
-      const email = (body.email || "").toString().toLowerCase();
-      const password = (body.password || "").toString();
-
-      if (!email || !password || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-        sendJson(response, 400, { error: "Valid email and password are required." });
-        return;
-      }
-
-      await ensureUsersFile();
-      const users = await readJson(usersFilePath);
-      if (users.find((u) => u.email === email)) {
-        sendJson(response, 400, { error: "Email already registered." });
-        return;
-      }
-
-      const { salt, hash } = hashPassword(password);
-      const verificationToken = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      const user = {
-        id: `user-${Date.now()}`,
-        email,
-        passwordHash: hash,
-        salt,
-        verified: false,
-        verificationToken,
-        isAdmin: false,
-        token: null,
-      };
-
-      users.push(user);
-      await writeJson(usersFilePath, users);
-
-      const host = request.headers.host || `localhost:${port}`;
-      const protocol = request.headers["x-forwarded-proto"] || "http";
-      const verificationUrl = `${protocol}://${host}/api/verify?token=${verificationToken}`;
-
-      const emailed = await sendVerificationEmail(email, verificationUrl);
-
-      sendJson(response, 200, {
-        message: emailed ? "Verification email sent." : "Signup successful; use verificationUrl to verify.",
-        verificationUrl: emailed ? undefined : verificationUrl,
-      });
-      return;
-    }
-
-    if (request.method === "GET" && url.pathname === "/api/verify") {
-      const token = url.searchParams.get("token") || "";
-      await ensureUsersFile();
-      const users = await readJson(usersFilePath);
-      const user = users.find((u) => u.verificationToken === token);
-      if (!user) {
-        sendJson(response, 400, { error: "Invalid verification token." });
-        return;
-      }
-
-      user.verified = true;
-      user.verificationToken = null;
-      await writeJson(usersFilePath, users);
-      sendJson(response, 200, { message: "Email verified." });
-      return;
-    }
-
     if (request.method === "POST" && url.pathname === "/api/orders") {
       const body = await parseRequestBody(request);
       const menuData = await readJson(menuFilePath);
@@ -339,6 +171,50 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/login") {
+      const body = await parseRequestBody(request);
+
+      // Admin login
+      if (body.username === "admin" && body.passcode === adminPasscode) {
+        sendJson(response, 200, {
+          email: "admin",
+          isAdmin: true,
+          token: `admin-token-${Date.now()}`,
+        });
+        return;
+      }
+
+      // User login (basic implementation)
+      if (body.email && body.password) {
+        // For demo, accept any email/password combination
+        sendJson(response, 200, {
+          email: body.email,
+          isAdmin: false,
+          token: `user-token-${Date.now()}`,
+        });
+        return;
+      }
+
+      sendJson(response, 401, { error: "Invalid email/username or password." });
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/signup") {
+      const body = await parseRequestBody(request);
+
+      if (!body.email || !body.password) {
+        sendJson(response, 400, { error: "Email and password are required." });
+        return;
+      }
+
+      // For demo, just accept the signup
+      sendJson(response, 200, {
+        message: "Signup successful. You can now log in.",
+        email: body.email,
+      });
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/upload-photo") {
       if (!request.headers["content-type"]?.includes("multipart/form-data")) {
         sendJson(response, 400, { error: "Expected multipart/form-data." });
@@ -378,26 +254,8 @@ const server = createServer(async (request, response) => {
     if (request.method === "PUT" && url.pathname === "/api/admin/menu") {
       const body = await parseRequestBody(request);
 
-      // Allow admin authorization via passcode, legacy in-memory token, or a verified admin user session
-      const authHeader = (request.headers["authorization"] || "").toString();
-      const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-
-      let isAuthorized = false;
-      if (body.passcode === adminPasscode) {
-        isAuthorized = true;
-      } else if (bearer && adminTokens.has(bearer)) {
-        isAuthorized = true;
-      } else if (bearer) {
-        await ensureUsersFile();
-        const users = await readJson(usersFilePath);
-        const user = users.find((u) => u.token === bearer && u.isAdmin && u.verified);
-        if (user) {
-          isAuthorized = true;
-        }
-      }
-
-      if (!isAuthorized) {
-        sendJson(response, 401, { error: "Incorrect admin passcode or unauthorized." });
+      if (body.passcode !== adminPasscode) {
+        sendJson(response, 401, { error: "Incorrect admin passcode." });
         return;
       }
 
