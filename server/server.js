@@ -171,6 +171,17 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "GET" && url.pathname === "/api/orders") {
+      // Return stored orders. This endpoint is intentionally simple for admin UI.
+      try {
+        const existingOrders = existsSync(ordersFilePath) ? await readJson(ordersFilePath) : [];
+        sendJson(response, 200, { orders: existingOrders });
+      } catch (err) {
+        sendJson(response, 500, { error: "Unable to read orders." });
+      }
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/login") {
       const body = await parseRequestBody(request);
 

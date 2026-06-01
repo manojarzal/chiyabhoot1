@@ -148,8 +148,29 @@ function App() {
   const [signupSuccess, setSignupSuccess] = useState("");
   const [signupLoading, setSignupLoading] = useState(false);
   const [uploadingPhotoFor, setUploadingPhotoFor] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
 
   useEffect(() => {
+    async function loadOrdersIfAdmin() {
+      if (currentRoute !== routes.admin || !user?.isAdmin) return;
+      setOrdersLoading(true);
+      setOrdersError("");
+
+      try {
+        const data = await fetchJson("/api/orders");
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
+      } catch (err) {
+        setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
+      } finally {
+        setOrdersLoading(false);
+      }
+    }
+
+    loadOrdersIfAdmin();
+  }, [currentRoute, user]);
+
     async function loadData() {
       try {
         const data = await fetchJson("/api/menu");
@@ -934,6 +955,114 @@ function App() {
         <div className="section-heading">
           <p className="eyebrow">Admin</p>
           <h2>Edit the live menu and order settings.</h2>
+        </div>
+
+        <div className="admin-orders">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <h3>Orders</h3>
+            <button
+              type="button"
+              className="link-button"
+              onClick={async () => {
+                setOrdersLoading(true);
+                try {
+                  const data = await fetchJson("/api/orders");
+                  setOrders(Array.isArray(data.orders) ? data.orders : []);
+                } catch (err) {
+                  setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
+                } finally {
+                  setOrdersLoading(false);
+                }
+              }}
+            >
+              Refresh
+            </button>
+          </div>
+
+          {ordersLoading ? (
+            <p>Loading orders...</p>
+          ) : ordersError ? (
+            <p className="status error">{ordersError}</p>
+          ) : (
+            <>
+              <h4>Today's orders</h4>
+              <table className="orders-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const todayKey = new Date().toISOString().slice(0, 10);
+                    const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
+
+                    if (!todays.length) {
+                      return (
+                        <tr>
+                          <td colSpan={5}>No orders received today.</td>
+                        </tr>
+                      );
+                    }
+
+                    return todays.map((o) => (
+                      <tr key={o.id}>
+                        <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
+                        <td>{o.customer?.customerName}</td>
+                        <td>{o.customer?.phone}</td>
+                        <td>{o.items?.reduce((s, i) => s + (i.quantity || 0), 0)}</td>
+                        <td>{formatMoney(o.total)}</td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
+
+              <h4 style={{ marginTop: 16 }}>Daily summary</h4>
+              <table className="orders-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Orders</th>
+                    <th>Total earned</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    if (!orders.length) {
+                      return (
+                        <tr>
+                          <td colSpan={3}>No orders yet.</td>
+                        </tr>
+                      );
+                    }
+
+                    const grouped = orders.reduce((acc, o) => {
+                      const key = o.createdAt ? o.createdAt.slice(0, 10) : "unknown";
+                      acc[key] = acc[key] || { count: 0, total: 0 };
+                      acc[key].count += 1;
+                      acc[key].total += Number(o.total || 0);
+                      return acc;
+                    }, {});
+
+                    return Object.keys(grouped)
+                      .sort((a, b) => b.localeCompare(a))
+                      .map((dateKey) => (
+                        <tr key={dateKey}>
+                          <td>{formatDateLabel(dateKey)}</td>
+                          <td>{grouped[dateKey].count}</td>
+                          <td>{formatMoney(grouped[dateKey].total)}</td>
+                        </tr>
+                      ));
+                  })()}
+                </tbody>
+              </table>
+            </>
+          )}
         </div>
 
         <form className="admin-form" onSubmit={handleAdminSave}>

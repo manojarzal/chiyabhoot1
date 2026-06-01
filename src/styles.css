@@ -798,6 +798,32 @@ textarea {
   max-width: 44ch;
 }
 
+.admin-orders {
+  margin-bottom: 20px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.orders-table th,
+.orders-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.orders-table thead th {
+  color: var(--green);
+  font-weight: 800;
+}
+
 .about-card {
   padding: 26px;
   border-radius: 30px;
