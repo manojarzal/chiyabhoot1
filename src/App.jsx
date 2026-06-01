@@ -1,0 +1,923 @@
+import { useEffect, useMemo, useState } from "react";
+import logo from "./assets/logo.png";
+
+const paymentOptions = [
+  { value: "cash", label: "Cash on pickup" },
+  { value: "online", label: "Online payment" },
+];
+
+const menuCategories = [
+  { value: "all", label: "All Menu" },
+  { value: "plates", label: "Lunch Plates" },
+  { value: "bowls", label: "Warm Bowls" },
+  { value: "bites", label: "Quick Bites" },
+];
+
+const defaultOrder = {
+  customerName: "",
+  phone: "",
+  office: "",
+  pickupTime: "",
+  note: "",
+  paymentMethod: "cash",
+};
+
+const routes = {
+  home: "#/",
+  menu: "#/menu",
+  work: "#/work",
+  order: "#/order",
+  location: "#/location",
+  about: "#/about",
+  admin: "#/admin",
+};
+
+function formatMoney(value) {
+  return `Rs ${Number(value).toLocaleString("en-NP")}`;
+}
+
+function formatDateLabel(value) {
+  return new Intl.DateTimeFormat("en-NP", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(value));
+}
+
+function buildInitialQuantities(menuDays) {
+  const next = {};
+
+  menuDays.forEach((day) => {
+    day.items.forEach((item) => {
+      next[item.id] = 0;
+    });
+  });
+
+  return next;
+}
+
+function getApiErrorMessage(error, fallback) {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fallback;
+}
+
+function inferCategory(name) {
+  const label = name.toLowerCase();
+
+  if (
+    label.includes("bowl") ||
+    label.includes("biryani") ||
+    label.includes("noodles") ||
+    label.includes("chowmein")
+  ) {
+    return "bowls";
+  }
+
+  if (label.includes("momo") || label.includes("roll")) {
+    return "bites";
+  }
+
+  return "plates";
+}
+
+function buildItemTheme(category) {
+  if (category === "bowls") {
+    return "theme-bowl";
+  }
+
+  if (category === "bites") {
+    return "theme-bite";
+  }
+
+  return "theme-plate";
+}
+
+function readRouteFromHash() {
+  const hash = window.location.hash || routes.home;
+
+  if (Object.values(routes).includes(hash)) {
+    return hash;
+  }
+
+  return routes.home;
+}
+
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed.");
+  }
+
+  return data;
+}
+
+function App() {
+  const [menuDays, setMenuDays] = useState([]);
+  const [settings, setSettings] = useState(null);
+  const [quantities, setQuantities] = useState({});
+  const [order, setOrder] = useState(defaultOrder);
+  const [adminPasscode, setAdminPasscode] = useState("");
+  const [adminDraft, setAdminDraft] = useState([]);
+  const [adminSettings, setAdminSettings] = useState(null);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [adminMessage, setAdminMessage] = useState("");
+  const [adminError, setAdminError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [savingAdmin, setSavingAdmin] = useState(false);
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+  const [currentRoute, setCurrentRoute] = useState(() => readRouteFromHash());
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const data = await fetchJson("/api/menu");
+        setMenuDays(data.menuDays);
+        setSettings(data.settings);
+        setAdminSettings(data.settings);
+        setAdminDraft(data.menuDays);
+        setQuantities(buildInitialQuantities(data.menuDays));
+      } catch (error) {
+        setErrorMessage(getApiErrorMessage(error, "Unable to load the menu."));
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    function syncRoute() {
+      setCurrentRoute(readRouteFromHash());
+    }
+
+    syncRoute();
+    window.addEventListener("hashchange", syncRoute);
+    return () => window.removeEventListener("hashchange", syncRoute);
+  }, []);
+
+  const allMenuItems = useMemo(
+    () =>
+      menuDays.flatMap((day) =>
+        day.items.map((item) => ({
+          ...item,
+          dayId: day.id,
+          dayLabel: day.dayLabel,
+          date: day.date,
+          note: day.note,
+          category: inferCategory(item.name),
+        })),
+      ),
+    [menuDays],
+  );
+
+  const featuredDay = menuDays[0] || null;
+  const featuredItem = featuredDay?.items?.[0] || null;
+
+  const filteredMenuItems = useMemo(() => {
+    if (activeCategory === "all") {
+      return allMenuItems;
+    }
+
+    return allMenuItems.filter((item) => item.category === activeCategory);
+  }, [activeCategory, allMenuItems]);
+
+  const selectedItems = useMemo(
+    () =>
+      allMenuItems
+        .filter((item) => (quantities[item.id] || 0) > 0)
+        .map((item) => ({
+          ...item,
+          quantity: quantities[item.id],
+          lineTotal: quantities[item.id] * item.price,
+        })),
+    [allMenuItems, quantities],
+  );
+
+  const orderTotal = selectedItems.reduce((sum, item) => sum + item.lineTotal, 0);
+  const itemCount = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  const heroBanners = useMemo(
+    () => [
+      {
+        id: "banner-1",
+        eyebrow: "Chiya, comfort, and office breaks",
+        title: "चिया भूत IS POURING WARM ENERGY",
+        copy:
+          "A Nepali-English fusion cafe vibe with rotating comfort food, chai-time warmth, and quick weekday ordering for office teams around Lalitpur.",
+        cta: "Order now",
+        anchor: routes.order,
+        accent: featuredItem?.name || "Kitchen pick",
+        detail: featuredItem?.description || "Comfort food and chiya energy built for quick lunch breaks.",
+        theme: "banner-theme-one",
+        image:
+          "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?auto=format&fit=crop&w=1600&q=80",
+      },
+      {
+        id: "banner-2",
+        eyebrow: "This week at चिया भूत",
+        title: featuredDay ? `${featuredDay.dayLabel.toUpperCase()} MENU READY` : "TODAY'S MENU READY",
+        copy:
+          "Fast plates, warm bowls, and a simple online flow that gets lunch to the kitchen without the back-and-forth.",
+        cta: "Explore menu",
+        anchor: routes.menu,
+        accent: featuredDay ? formatDateLabel(featuredDay.date) : "Fresh rotation",
+        detail: featuredDay?.note || "Fresh daily menu planning for repeat office orders.",
+        theme: "banner-theme-two",
+        image:
+          "https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=1600&q=80",
+      },
+      {
+        id: "banner-3",
+        eyebrow: "Lunch for work",
+        title: "ORDER FAST. PICK UP EASY.",
+        copy:
+          "Built for office teams that want chiya, comfort, and lunch sorted quickly, with cash or online payment and WhatsApp-ready order routing.",
+        cta: "For work",
+        anchor: routes.work,
+        accent: settings?.pickupWindow || "Pickup window",
+        detail: "Simple ordering for teams, repeat customers, and weekday office routines.",
+        theme: "banner-theme-three",
+        image:
+          "https://images.unsplash.com/photo-1565299507177-b0ac66763828?auto=format&fit=crop&w=1600&q=80",
+      },
+    ],
+    [featuredDay, featuredItem, settings],
+  );
+
+  const activeBanner = heroBanners[activeBannerIndex] || heroBanners[0];
+
+  useEffect(() => {
+    if (heroBanners.length < 2 || currentRoute !== routes.home) {
+      return undefined;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setActiveBannerIndex((current) => (current + 1) % heroBanners.length);
+    }, 6000);
+
+    return () => window.clearInterval(intervalId);
+  }, [heroBanners, currentRoute]);
+
+  function updateQuantity(itemId, delta) {
+    setQuantities((current) => {
+      const nextValue = Math.max(0, (current[itemId] || 0) + delta);
+      return { ...current, [itemId]: nextValue };
+    });
+  }
+
+  function handleOrderFieldChange(event) {
+    const { name, value } = event.target;
+    setOrder((current) => ({ ...current, [name]: value }));
+  }
+
+  async function handleSubmitOrder(event) {
+    event.preventDefault();
+    setStatusMessage("");
+    setErrorMessage("");
+
+    if (!selectedItems.length) {
+      setErrorMessage("Add at least one item before placing your lunch order.");
+      return;
+    }
+
+    if (!order.customerName.trim() || !order.phone.trim()) {
+      setErrorMessage("Name and phone number are required.");
+      return;
+    }
+
+    setSubmittingOrder(true);
+
+    try {
+      const data = await fetchJson("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: order,
+          items: selectedItems,
+          total: orderTotal,
+        }),
+      });
+
+      setStatusMessage(data.message || "Order sent successfully.");
+      setOrder(defaultOrder);
+      setQuantities(buildInitialQuantities(menuDays));
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, "Unable to send order right now."));
+    } finally {
+      setSubmittingOrder(false);
+    }
+  }
+
+  function handleAdminItemChange(dayId, itemId, field, value) {
+    setAdminDraft((current) =>
+      current.map((day) => {
+        if (day.id !== dayId) {
+          return day;
+        }
+
+        return {
+          ...day,
+          items: day.items.map((item) =>
+            item.id === itemId
+              ? {
+                  ...item,
+                  [field]: field === "price" ? Number(value) : value,
+                }
+              : item,
+          ),
+        };
+      }),
+    );
+  }
+
+  function handleAdminDayChange(dayId, field, value) {
+    setAdminDraft((current) =>
+      current.map((day) => (day.id === dayId ? { ...day, [field]: value } : day)),
+    );
+  }
+
+  function handleAdminSettingsChange(event) {
+    const { name, value } = event.target;
+    setAdminSettings((current) => ({ ...current, [name]: value }));
+  }
+
+  async function handleAdminSave(event) {
+    event.preventDefault();
+    setAdminMessage("");
+    setAdminError("");
+
+    if (!adminPasscode.trim()) {
+      setAdminError("Enter the admin passcode to update the menu.");
+      return;
+    }
+
+    setSavingAdmin(true);
+
+    try {
+      const data = await fetchJson("/api/admin/menu", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          passcode: adminPasscode,
+          menuDays: adminDraft,
+          settings: adminSettings,
+        }),
+      });
+
+      setAdminMessage(data.message || "Menu updated.");
+      setMenuDays(data.menuDays);
+      setSettings(data.settings);
+      setAdminDraft(data.menuDays);
+      setAdminSettings(data.settings);
+      setQuantities(buildInitialQuantities(data.menuDays));
+    } catch (error) {
+      setAdminError(getApiErrorMessage(error, "Unable to save admin changes."));
+    } finally {
+      setSavingAdmin(false);
+    }
+  }
+
+  function renderHero() {
+    return (
+      <section className={`hero-banner ${activeBanner.theme}`}>
+        <div
+          className="hero-banner-media"
+          aria-hidden="true"
+          style={{ backgroundImage: `url(${activeBanner.image})` }}
+        >
+          <span className="banner-plate plate-one" />
+          <span className="banner-plate plate-two" />
+          <span className="banner-garnish garnish-one" />
+          <span className="banner-garnish garnish-two" />
+        </div>
+        <div className="hero-banner-overlay">
+          <div className="hero-copy-panel">
+            <p className="eyebrow light">{activeBanner.eyebrow}</p>
+            <h1>{activeBanner.title}</h1>
+            <p className="hero-text">{activeBanner.copy}</p>
+            <a className="hero-cta" href={activeBanner.anchor}>{activeBanner.cta}</a>
+            <div className="hero-highlight">
+              <span>{activeBanner.accent}</span>
+              <p>{activeBanner.detail}</p>
+            </div>
+          </div>
+          <div className="hero-banner-controls" aria-label="Banner slides">
+            {heroBanners.map((banner, index) => (
+              <button
+                key={banner.id}
+                className={index === activeBannerIndex ? "active" : ""}
+                type="button"
+                onClick={() => setActiveBannerIndex(index)}
+                aria-label={`Show banner ${index + 1}`}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  function renderPromoGrid() {
+    return (
+      <section className="promo-grid">
+        <article className="promo-card">
+          <p>Today&apos;s menu</p>
+          <strong>{featuredDay?.dayLabel}</strong>
+          <span>{featuredDay ? formatDateLabel(featuredDay.date) : ""}</span>
+        </article>
+        <article className="promo-card">
+          <p>Office-friendly pickup</p>
+          <strong>{settings?.pickupWindow}</strong>
+          <span>Fast handoff for lunch breaks.</span>
+        </article>
+        <article className="promo-card">
+          <p>Location</p>
+          <strong>Sanepa, Lalitpur</strong>
+          <span>Short lunch trip, big comfort food energy.</span>
+        </article>
+      </section>
+    );
+  }
+
+  function renderMenuSection() {
+    return (
+      <section className="menu-section page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">Our menu</p>
+          <h2>Lunch plates, warm bowls, and quick bites.</h2>
+        </div>
+        <div className="category-strip">
+          {menuCategories.map((category) => (
+            <button
+              key={category.value}
+              className={activeCategory === category.value ? "active" : ""}
+              type="button"
+              onClick={() => setActiveCategory(category.value)}
+            >
+              {category.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="menu-grid">
+          {filteredMenuItems.map((item) => {
+            const quantity = quantities[item.id] || 0;
+
+            return (
+              <article className="menu-card" key={item.id}>
+                <div className={`menu-card-art ${buildItemTheme(item.category)}`} aria-hidden="true">
+                  <span />
+                </div>
+                <div className="menu-card-body">
+                  <div className="menu-card-meta">
+                    <span>{item.dayLabel}</span>
+                    <span>{formatDateLabel(item.date)}</span>
+                  </div>
+                  <h2>{item.name}</h2>
+                  <p>{item.description}</p>
+                  <div className="menu-card-tags">
+                    <span>
+                      {item.category === "plates"
+                        ? "Signature"
+                        : item.category === "bowls"
+                          ? "Warm bowl"
+                          : "Quick bite"}
+                    </span>
+                    <span>{item.dayLabel}</span>
+                  </div>
+                  <div className="menu-card-footer">
+                    <strong>{formatMoney(item.price)}</strong>
+                    <div className="card-order-row">
+                      <button type="button" onClick={() => updateQuantity(item.id, -1)}>
+                        -
+                      </button>
+                      <b>{quantity}</b>
+                      <button type="button" onClick={() => updateQuantity(item.id, 1)}>
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  function renderWorkSection() {
+    return (
+      <section className="work-section page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">चिया भूत for work</p>
+          <h2>All the ways we keep your workplace working.</h2>
+        </div>
+        <div className="work-grid">
+          <article>
+            <h3>Team pickup</h3>
+            <p>Pre-order lunch for small teams and pick it up on one clean timetable.</p>
+          </article>
+          <article>
+            <h3>Weekly rotation</h3>
+            <p>Keep repeat lunch plans fresh with a rotating six-day menu cycle.</p>
+          </article>
+          <article>
+            <h3>Fast checkout</h3>
+            <p>Cash or online payment, then order details move straight to WhatsApp.</p>
+          </article>
+        </div>
+      </section>
+    );
+  }
+
+  function renderOrderSection() {
+    return (
+      <section className="order-layout page-shell" id="order-panel">
+        <div className="order-copy">
+          <p className="eyebrow">Order online</p>
+          <h2>Built for quick weekday checkout.</h2>
+          <p>
+            Add what you want, leave a pickup note, and send your lunch order in one flow.
+          </p>
+          <div className="order-feature-list">
+            <span>Cash or online payment</span>
+            <span>WhatsApp-ready order routing</span>
+            <span>Pickup-friendly for office teams</span>
+          </div>
+          <div className="order-summary-panel">
+            <div>
+              <span>Selected items</span>
+              <strong>{itemCount}</strong>
+            </div>
+            <div>
+              <span>Total</span>
+              <strong>{formatMoney(orderTotal)}</strong>
+            </div>
+          </div>
+          <div className="selected-list">
+            {selectedItems.length ? (
+              selectedItems.map((item) => (
+                <div className="selected-item" key={item.id}>
+                  <div>
+                    <strong>
+                      {item.quantity} x {item.name}
+                    </strong>
+                    <p>{item.dayLabel}</p>
+                  </div>
+                  <span>{formatMoney(item.lineTotal)}</span>
+                </div>
+              ))
+            ) : (
+              <p className="empty-state">Your order is empty.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="order-form-card">
+          <form className="order-form" onSubmit={handleSubmitOrder}>
+            <label>
+              Your name
+              <input
+                name="customerName"
+                value={order.customerName}
+                onChange={handleOrderFieldChange}
+                placeholder="Aayush"
+              />
+            </label>
+            <label>
+              Phone number
+              <input
+                name="phone"
+                value={order.phone}
+                onChange={handleOrderFieldChange}
+                placeholder="98XXXXXXXX"
+              />
+            </label>
+            <label>
+              Office or pickup detail
+              <input
+                name="office"
+                value={order.office}
+                onChange={handleOrderFieldChange}
+                placeholder="Sanepa Heights, Gate 2"
+              />
+            </label>
+            <label>
+              Preferred pickup time
+              <input
+                name="pickupTime"
+                value={order.pickupTime}
+                onChange={handleOrderFieldChange}
+                placeholder="12:30 PM"
+              />
+            </label>
+
+            <fieldset className="payment-group">
+              <legend>Payment method</legend>
+              {paymentOptions.map((option) => (
+                <label className="payment-option" key={option.value}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value={option.value}
+                    checked={order.paymentMethod === option.value}
+                    onChange={handleOrderFieldChange}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <label>
+              Kitchen note
+              <textarea
+                name="note"
+                rows="3"
+                value={order.note}
+                onChange={handleOrderFieldChange}
+                placeholder="Less spicy, extra achar, ordering for two..."
+              />
+            </label>
+
+            {statusMessage ? <p className="status success">{statusMessage}</p> : null}
+            {errorMessage ? <p className="status error">{errorMessage}</p> : null}
+
+            <button className="primary-button" type="submit" disabled={submittingOrder}>
+              {submittingOrder ? "Sending order..." : "Place order"}
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  function renderLocationSection() {
+    return (
+      <section className="location-page page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">Visit us</p>
+          <h2>चिया भूत in Sanepa, Lalitpur.</h2>
+        </div>
+        <section className="location-band">
+          <div>
+            <p>A cozy Nepali-English fusion stop for weekday chai, bowls, plates, and quick office pickup.</p>
+            <p>Pickup window: {settings?.pickupWindow}</p>
+            <p>WhatsApp orders: {settings?.whatsAppNumber}</p>
+          </div>
+          <a className="hero-cta" href={routes.order}>Start your order</a>
+        </section>
+      </section>
+    );
+  }
+
+  function renderAboutSection() {
+    return (
+      <section className="about-page page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">About चिया भूत</p>
+          <h2>Comfort lunch for busy weekdays.</h2>
+        </div>
+        <div className="about-card">
+          <p>
+            चिया भूत is a cozy Nepali-English fusion food and chai concept in Sanepa, Lalitpur focused on office-friendly
+            meals, rotating daily variety, and a fast digital ordering experience.
+          </p>
+          <p>
+            The site is built to keep decisions simple: browse the current menu, place an order
+            quickly, and send the kitchen the exact details it needs through WhatsApp-ready
+            routing.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  function renderAdminSection() {
+    return (
+      <section className="admin-shell page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">Admin</p>
+          <h2>Edit the live menu and order settings.</h2>
+        </div>
+
+        <form className="admin-form" onSubmit={handleAdminSave}>
+          <label>
+            Admin passcode
+            <input
+              type="password"
+              value={adminPasscode}
+              onChange={(event) => setAdminPasscode(event.target.value)}
+              placeholder="Enter passcode"
+            />
+          </label>
+
+          <div className="admin-settings-grid">
+            <label>
+              Pickup window
+              <input
+                name="pickupWindow"
+                value={adminSettings?.pickupWindow || ""}
+                onChange={handleAdminSettingsChange}
+              />
+            </label>
+            <label>
+              WhatsApp number
+              <input
+                name="whatsAppNumber"
+                value={adminSettings?.whatsAppNumber || ""}
+                onChange={handleAdminSettingsChange}
+              />
+            </label>
+            <label className="full-width">
+              Webhook URL
+              <input
+                name="webhookUrl"
+                value={adminSettings?.webhookUrl || ""}
+                onChange={handleAdminSettingsChange}
+                placeholder="https://your-automation.example/webhook"
+              />
+            </label>
+          </div>
+
+          <div className="admin-day-list">
+            {adminDraft.map((day) => (
+              <article className="admin-day-card" key={day.id}>
+                <div className="admin-day-head">
+                  <label>
+                    Day label
+                    <input
+                      value={day.dayLabel}
+                      onChange={(event) =>
+                        handleAdminDayChange(day.id, "dayLabel", event.target.value)
+                      }
+                    />
+                  </label>
+                  <label>
+                    Date
+                    <input
+                      type="date"
+                      value={day.date}
+                      onChange={(event) => handleAdminDayChange(day.id, "date", event.target.value)}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Day note
+                  <input
+                    value={day.note}
+                    onChange={(event) => handleAdminDayChange(day.id, "note", event.target.value)}
+                  />
+                </label>
+
+                <div className="admin-item-list">
+                  {day.items.map((item) => (
+                    <div className="admin-item-row" key={item.id}>
+                      <label>
+                        Dish
+                        <input
+                          value={item.name}
+                          onChange={(event) =>
+                            handleAdminItemChange(day.id, item.id, "name", event.target.value)
+                          }
+                        />
+                      </label>
+                      <label>
+                        Price
+                        <input
+                          type="number"
+                          min="0"
+                          value={item.price}
+                          onChange={(event) =>
+                            handleAdminItemChange(day.id, item.id, "price", event.target.value)
+                          }
+                        />
+                      </label>
+                      <label className="full-width">
+                        Description
+                        <input
+                          value={item.description}
+                          onChange={(event) =>
+                            handleAdminItemChange(day.id, item.id, "description", event.target.value)
+                          }
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {adminMessage ? <p className="status success">{adminMessage}</p> : null}
+          {adminError ? <p className="status error">{adminError}</p> : null}
+
+          <button className="primary-button" type="submit" disabled={savingAdmin}>
+            {savingAdmin ? "Saving menu..." : "Save menu changes"}
+          </button>
+        </form>
+      </section>
+    );
+  }
+
+  function renderFooter() {
+    return (
+      <footer className="site-footer">
+        <div className="footer-brand">
+          <span className="brand-mark" aria-hidden="true">
+            <span className="brand-cup" />
+            <span className="brand-steam steam-one" />
+            <span className="brand-steam steam-two" />
+            <span className="brand-eye eye-one" />
+            <span className="brand-eye eye-two" />
+          </span>
+          <div>
+            <strong>चिया भूत</strong>
+            <p>Cozy Nepali-English fusion comfort for Sanepa office hours.</p>
+          </div>
+        </div>
+        <nav className="footer-links">
+          <a href={routes.home}>Home</a>
+          <a href={routes.menu}>Menu</a>
+          <a href={routes.work}>For Work</a>
+          <a href={routes.order}>Order</a>
+          <a href={routes.location}>Location</a>
+          <a href={routes.about}>About</a>
+        </nav>
+      </footer>
+    );
+  }
+
+  function renderCurrentPage() {
+    switch (currentRoute) {
+      case routes.menu:
+        return renderMenuSection();
+      case routes.work:
+        return renderWorkSection();
+      case routes.order:
+        return renderOrderSection();
+      case routes.location:
+        return renderLocationSection();
+      case routes.about:
+        return renderAboutSection();
+      case routes.admin:
+        return renderAdminSection();
+      case routes.home:
+      default:
+        return (
+          <>
+            {renderHero()}
+            {renderPromoGrid()}
+            {renderMenuSection()}
+          </>
+        );
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="app-shell loading-screen">
+        <p>Loading today&apos;s lunch plan...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="site-header">
+        <nav className="nav-left">
+          <a className="brand" href={routes.home}>
+            <span className="brand-mark" aria-hidden="true">
+              <img src={logo} alt="चिया भूत logo" className="brand-logo" />
+            </span>
+            <span className="brand-text">
+              <strong>चिया भूत</strong>
+              <small>एक sip डर skip !</small>
+            </span>
+          </a>
+        </nav>
+        <div className="nav-right">
+          <a href={routes.menu}>Our Menu</a>
+          <a href={routes.work}>For Work</a>
+          <a href={routes.order}>Order</a>
+          <a href={routes.location}>Location</a>
+          <a href={routes.admin}>Admin</a>
+        </div>
+      </header>
+
+      {renderCurrentPage()}
+      {renderFooter()}
+    </main>
+  );
+}
+
+export default App;

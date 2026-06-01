@@ -1,0 +1,165 @@
+{
+  "settings": {
+    "restaurantName": "चिया भूत",
+    "location": "Sanepa, Lalitpur, Nepal",
+    "pickupWindow": "11:30 AM - 3:00 PM",
+    "whatsAppNumber": "+9779800000006",
+    "webhookUrl": ""
+  },
+  "menuDays": [
+    {
+      "id": "day-1",
+      "dayLabel": "Sunday",
+      "date": "2026-04-19",
+      "note": "Comfort plates for teams easing into the week.",
+      "items": [
+        {
+          "id": "sun-alu-paratha",
+          "name": "Chicken MO: MO:",
+          "description": "Steamed dumpling with chicken filling inside and price is per plate",
+          "price": 150,
+          "photo": "/uploads/u3v5lqei0yr3uehj6d84k0pwq.jpg"
+        },
+        {
+          "id": "sun-kauli-paratha",
+          "name": "Buff Sausage",
+          "description": "Buff Sausage price per stick",
+          "price": 50,
+          "photo": "/uploads/aorerz1cvxkbvcxcv1k8ribdd.jpg"
+        }
+      ]
+    },
+    {
+      "id": "day-2",
+      "dayLabel": "Monday",
+      "date": "2026-04-20",
+      "note": "Quick bowls for busy office lunch breaks.",
+      "items": [
+        {
+          "id": "mon-maas-bara-plain",
+          "name": "Alu Chop",
+          "description": "Crispy Deep Fried potato mixture with a sause and price is per plate",
+          "price": 100,
+          "photo": ""
+        },
+        {
+          "id": "mon-maas-bara-egg",
+          "name": "Milk tea",
+          "description": "Very tasty milk tea and the price is per cup",
+          "price": 40,
+          "photo": "/uploads/jn1yzehb0a34ahksqu6bz2g3b.jpg"
+        }
+      ]
+    },
+    {
+      "id": "day-3",
+      "dayLabel": "Tuesday",
+      "date": "2026-04-21",
+      "note": "Midweek lunch with warm soup and filling mains.",
+      "items": [
+        {
+          "id": "tue-traditional-bites",
+          "name": "Sabudhana Chop",
+          "description": "Crispy deep fried sabudhana with potato",
+          "price": 320,
+          "photo": "/uploads/o3w94i1vy8mfj7v6zqgjqzsg5.jpg"
+        },
+        {
+          "id": "tue-veg-snack",
+          "name": "Wai Wai fry",
+          "description": "Wai Wai pan fry with some veggies. Price is per plate",
+          "price": 100,
+          "photo": ""
+        }
+      ]
+    },
+    {
+      "id": "day-4",
+      "dayLabel": "Wednesday",
+      "date": "2026-04-22",
+      "note": "Shareable favorites for team lunches.",
+      "items": [
+        {
+          "id": "wed-halwa-set",
+          "name": "Black Tea",
+          "description": "Authentic Black tea. Price per cup",
+          "price": 30,
+          "photo": ""
+        },
+        {
+          "id": "wed-comfort-plate",
+          "name": "ChowChow Fry",
+          "description": "Noodle fry with Crispy chips on top",
+          "price": 310,
+          "photo": "/uploads/lkmbfpn1l63ao23lz9t6x129d.jpg"
+        }
+      ]
+    },
+    {
+      "id": "day-5",
+      "dayLabel": "Thursday",
+      "date": "2026-04-23",
+      "note": "Hearty plates to carry the late-week pace.",
+      "items": [
+        {
+          "id": "thu-chiura-pulao",
+          "name": "Buff MO: MO:",
+          "description": "Steam dumpling with buffalo meat fillings. Price is per plate",
+          "price": 150,
+          "photo": ""
+        },
+        {
+          "id": "thu-egg-chiura",
+          "name": "Egg with Beaten Rice",
+          "description": "Beaten rice with egg and spicy chatpate.",
+          "price": 360,
+          "photo": ""
+        }
+      ]
+    },
+    {
+      "id": "day-6",
+      "dayLabel": "Friday",
+      "date": "2026-04-24",
+      "note": "A softer Friday close with crowd-pleasing comfort food.",
+      "items": [
+        {
+          "id": "fri-steaming-momo",
+          "name": "Steaming Mo:mo",
+          "description": "Hot steamed dumplings with spicy sauce.",
+          "price": 320,
+          "photo": ""
+        },
+        {
+          "id": "fri-chicken-chatpate",
+          "name": "Spicy Chicken Chatpate",
+          "description": "Spicy chicken pieces with tangy chatpate sauce.",
+          "price": 60,
+          "photo": ""
+        }
+      ]
+    },
+    {
+      "id": "day-7",
+      "dayLabel": "Saturday",
+      "date": "2026-04-25",
+      "note": "Weekend special with festive flavors.",
+      "items": [
+        {
+          "id": "sat-special",
+          "name": "Chicken Sekuwa",
+          "description": "Grilled chicken with puffed rice , salad and sause",
+          "price": 200,
+          "photo": ""
+        },
+        {
+          "id": "sat-platter",
+          "name": "Newari Platter",
+          "description": "Assortment of traditional Newari snacks and curries.",
+          "price": 480,
+          "photo": ""
+        }
+      ]
+    }
+  ]
+}
