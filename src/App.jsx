@@ -487,9 +487,9 @@ function App() {
 
             return (
               <article className="menu-card" key={item.id}>
-                <div className={`menu-card-art ${buildItemTheme(item.category)}`} aria-hidden="true">
+                <div className={`menu-card-art ${buildItemTheme(item.category)}`} aria-hidden={!item.photo}>
                   {item.photo ? (
-                    <img src={item.photo} alt={item.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <img src={item.photo} alt={item.name} />
                   ) : (
                     <span />
                   )}
