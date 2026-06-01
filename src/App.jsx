@@ -29,6 +29,7 @@ const routes = {
   order: "#/order",
   location: "#/location",
   about: "#/about",
+  login: "#/login",
   admin: "#/admin",
 };
 
@@ -134,6 +135,18 @@ function App() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
   const [currentRoute, setCurrentRoute] = useState(() => readRouteFromHash());
+  const [user, setUser] = useState(null);
+  const [authMode, setAuthMode] = useState("login");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [signupConfirm, setSignupConfirm] = useState("");
+  const [signupError, setSignupError] = useState("");
+  const [signupSuccess, setSignupSuccess] = useState("");
+  const [signupLoading, setSignupLoading] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -475,7 +488,11 @@ function App() {
             return (
               <article className="menu-card" key={item.id}>
                 <div className={`menu-card-art ${buildItemTheme(item.category)}`} aria-hidden="true">
-                  <span />
+                  {item.photo ? (
+                    <img src={item.photo} alt={item.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <span />
+                  )}
                 </div>
                 <div className="menu-card-body">
                   <div className="menu-card-meta">
@@ -702,6 +719,173 @@ function App() {
     );
   }
 
+  async function handleLoginSubmit(event) {
+    event.preventDefault();
+    setLoginError("");
+    setLoginLoading(true);
+
+    try {
+      const isAdmin = loginEmail.trim().toLowerCase() === "admin";
+      const payload = isAdmin
+        ? { username: "admin", passcode: loginPassword }
+        : { email: loginEmail, password: loginPassword };
+
+      const data = await fetchJson("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      setUser({
+        email: data.email || loginEmail,
+        isAdmin: !!data.isAdmin,
+        token: data.token,
+      });
+      setCurrentRoute(routes.home);
+      window.location.hash = routes.home;
+    } catch (error) {
+      setLoginError(getApiErrorMessage(error, "Login failed."));
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleSignupSubmit(event) {
+    event.preventDefault();
+    setSignupError("");
+    setSignupSuccess("");
+
+    if (signupPassword !== signupConfirm) {
+      setSignupError("Passwords do not match.");
+      return;
+    }
+
+    setSignupLoading(true);
+
+    try {
+      const data = await fetchJson("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: signupEmail,
+          password: signupPassword,
+        }),
+      });
+
+      setSignupSuccess(
+        data.message || "Check your email for verification."
+      );
+
+      if (data.verificationUrl) {
+        setSignupSuccess((prev) => `${prev} Verification URL: ${data.verificationUrl}`);
+      }
+    } catch (error) {
+      setSignupError(getApiErrorMessage(error, "Signup failed."));
+    } finally {
+      setSignupLoading(false);
+    }
+  }
+
+  function renderLoginSection() {
+    const isLoginMode = authMode === "login";
+
+    return (
+      <section className="login-page page-shell">
+        <div className="section-heading">
+          <p className="eyebrow">Sign in or create an account</p>
+          <h2>Use a verified email to place orders.</h2>
+        </div>
+
+        {isLoginMode ? (
+          <form className="login-form" onSubmit={handleLoginSubmit}>
+            <label>
+              Email or username
+              <input
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="admin or your email"
+              />
+            </label>
+            <label>
+              Password / passcode
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Your password or admin passcode"
+              />
+            </label>
+            {loginError ? <p className="status error">{loginError}</p> : null}
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={loginLoading}
+            >
+              {loginLoading ? "Signing in..." : "Login"}
+            </button>
+            <p className="auth-switch-text">
+              Not registered yet?{" "}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setAuthMode("signup")}
+              >
+                Signup Now!!
+              </button>
+            </p>
+          </form>
+        ) : (
+          <form className="login-form" onSubmit={handleSignupSubmit}>
+            <label>
+              Email
+              <input
+                value={signupEmail}
+                onChange={(e) => setSignupEmail(e.target.value)}
+              />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                value={signupPassword}
+                onChange={(e) => setSignupPassword(e.target.value)}
+              />
+            </label>
+            <label>
+              Confirm password
+              <input
+                type="password"
+                value={signupConfirm}
+                onChange={(e) => setSignupConfirm(e.target.value)}
+              />
+            </label>
+            {signupError ? <p className="status error">{signupError}</p> : null}
+            {signupSuccess ? (
+              <p className="status success">{signupSuccess}</p>
+            ) : null}
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={signupLoading}
+            >
+              {signupLoading ? "Signing up..." : "Sign Up"}
+            </button>
+            <p className="auth-switch-text">
+              Already registered?{" "}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setAuthMode("login")}
+              >
+                Login here
+              </button>
+            </p>
+          </form>
+        )}
+      </section>
+    );
+  }
+
   function renderAdminSection() {
     return (
       <section className="admin-shell page-shell">
@@ -869,6 +1053,8 @@ function App() {
         return renderLocationSection();
       case routes.about:
         return renderAboutSection();
+      case routes.login:
+        return renderLoginSection();
       case routes.admin:
         return renderAdminSection();
       case routes.home:
@@ -910,7 +1096,21 @@ function App() {
           <a href={routes.work}>For Work</a>
           <a href={routes.order}>Order</a>
           <a href={routes.location}>Location</a>
-          <a href={routes.admin}>Admin</a>
+          {user?.isAdmin ? <a href={routes.admin}>Admin</a> : null}
+          {user ? (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setUser(null);
+                window.location.hash = routes.home;
+              }}
+            >
+              Logout
+            </button>
+          ) : (
+            <a href={routes.login}>Login</a>
+          )}
         </div>
       </header>
 
