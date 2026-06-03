@@ -4,19 +4,24 @@ import { existsSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
+import { createUser, verifyUserPassword, createOrder, getAllOrders } from "./db.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "..");
 const menuFilePath = path.join(projectRoot, "server", "data", "menu.json");
-const ordersFilePath = path.join(projectRoot, "server", "data", "orders.json");
 const distDir = path.join(projectRoot, "dist");
 const adminPasscode = process.env.ADMIN_PASSCODE || "bhancha6-admin";
 const port = Number(process.env.PORT || 8787);
 const uploadDir = path.join(projectRoot, "server", "uploads");
 
 function sendJson(response, statusCode, payload) {
-  response.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
+  response.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  });
   response.end(JSON.stringify(payload));
 }
 
@@ -108,6 +113,17 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    // Handle CORS preflight
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      });
+      response.end();
+      return;
+    }
+
     const url = new URL(request.url, `http://${request.headers.host}`);
 
     if (request.method === "GET" && url.pathname === "/api/menu") {
@@ -119,7 +135,6 @@ const server = createServer(async (request, response) => {
     if (request.method === "POST" && url.pathname === "/api/orders") {
       const body = await parseRequestBody(request);
       const menuData = await readJson(menuFilePath);
-      const existingOrders = await readJson(ordersFilePath);
 
       if (!body.customer?.customerName || !body.customer?.phone || !body.items?.length) {
         sendJson(response, 400, { error: "Customer name, phone, and selected items are required." });
@@ -159,7 +174,7 @@ const server = createServer(async (request, response) => {
         };
       }
 
-      await writeJson(ordersFilePath, [orderRecord, ...existingOrders].slice(0, 100));
+      await createOrder(orderRecord);
 
       sendJson(response, 200, {
         message: webhookResult.delivered
@@ -172,10 +187,9 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "GET" && url.pathname === "/api/orders") {
-      // Return stored orders. This endpoint is intentionally simple for admin UI.
       try {
-        const existingOrders = existsSync(ordersFilePath) ? await readJson(ordersFilePath) : [];
-        sendJson(response, 200, { orders: existingOrders });
+        const orders = await getAllOrders();
+        sendJson(response, 200, { orders });
       } catch (err) {
         sendJson(response, 500, { error: "Unable to read orders." });
       }
@@ -195,12 +209,16 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      // User login (basic implementation)
       if (body.email && body.password) {
-        // For demo, accept any email/password combination
+        const user = verifyUserPassword(body.email, body.password);
+        if (!user) {
+          sendJson(response, 401, { error: "Invalid email or password." });
+          return;
+        }
+
         sendJson(response, 200, {
-          email: body.email,
-          isAdmin: false,
+          email: user.email,
+          isAdmin: !!user.isAdmin,
           token: `user-token-${Date.now()}`,
         });
         return;
@@ -218,11 +236,15 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      // For demo, just accept the signup
-      sendJson(response, 200, {
-        message: "Signup successful. You can now log in.",
-        email: body.email,
-      });
+      try {
+        await createUser({ email: body.email, password: body.password, isAdmin: false });
+        sendJson(response, 200, {
+          message: "Signup successful. You can now log in.",
+          email: body.email,
+        });
+      } catch (error) {
+        sendJson(response, 409, { error: getApiErrorMessage(error, "Unable to register user.") });
+      }
       return;
     }
 

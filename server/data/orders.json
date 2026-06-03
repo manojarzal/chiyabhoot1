@@ -1,1 +1,159 @@
-[]
+[
+  {
+    "id": "order-1780385390422",
+    "createdAt": "2026-06-02T07:29:50.422Z",
+    "customer": {
+      "customerName": "Manoj Aryal",
+      "phone": "+49 1748147045",
+      "office": "pickup",
+      "pickupTime": "",
+      "note": "",
+      "paymentMethod": "cash"
+    },
+    "items": [
+      {
+        "id": "sun-alu-paratha",
+        "name": "Chicken MO: MO:",
+        "description": "Steamed dumpling with chicken filling inside and price is per plate",
+        "price": 150,
+        "photo": "/uploads/u3v5lqei0yr3uehj6d84k0pwq.jpg",
+        "dayId": "day-1",
+        "dayLabel": "Sunday",
+        "date": "2026-04-19",
+        "note": "Comfort plates for teams easing into the week.",
+        "category": "plates",
+        "quantity": 2,
+        "lineTotal": 300
+      },
+      {
+        "id": "sun-kauli-paratha",
+        "name": "Buff Sausage",
+        "description": "Buff Sausage price per stick",
+        "price": 50,
+        "photo": "/uploads/aorerz1cvxkbvcxcv1k8ribdd.jpg",
+        "dayId": "day-1",
+        "dayLabel": "Sunday",
+        "date": "2026-04-19",
+        "note": "Comfort plates for teams easing into the week.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 50
+      }
+    ],
+    "total": 350
+  },
+  {
+    "id": "order-1780350871981",
+    "createdAt": "2026-06-01T21:54:31.981Z",
+    "customer": {
+      "customerName": "Santoshi Phuyal",
+      "phone": "+49 1748147045",
+      "office": "pickup",
+      "pickupTime": "",
+      "note": "",
+      "paymentMethod": "cash"
+    },
+    "items": [
+      {
+        "id": "sun-alu-paratha",
+        "name": "Chicken MO: MO:",
+        "description": "Steamed dumpling with chicken filling inside and price is per plate",
+        "price": 150,
+        "photo": "/uploads/u3v5lqei0yr3uehj6d84k0pwq.jpg",
+        "dayId": "day-1",
+        "dayLabel": "Sunday",
+        "date": "2026-04-19",
+        "note": "Comfort plates for teams easing into the week.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 150
+      },
+      {
+        "id": "sun-kauli-paratha",
+        "name": "Buff Sausage",
+        "description": "Buff Sausage price per stick",
+        "price": 50,
+        "photo": "/uploads/aorerz1cvxkbvcxcv1k8ribdd.jpg",
+        "dayId": "day-1",
+        "dayLabel": "Sunday",
+        "date": "2026-04-19",
+        "note": "Comfort plates for teams easing into the week.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 50
+      },
+      {
+        "id": "mon-maas-bara-plain",
+        "name": "Alu Chop",
+        "description": "Crispy Deep Fried potato mixture with a sause and price is per plate",
+        "price": 100,
+        "photo": "",
+        "dayId": "day-2",
+        "dayLabel": "Monday",
+        "date": "2026-04-20",
+        "note": "Quick bowls for busy office lunch breaks.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 100
+      }
+    ],
+    "total": 300
+  },
+  {
+    "id": "order-1780350043037",
+    "createdAt": "2026-06-01T21:40:43.037Z",
+    "customer": {
+      "customerName": "Manoj Aryal",
+      "phone": "9849320210",
+      "office": "pickup",
+      "pickupTime": "",
+      "note": "",
+      "paymentMethod": "cash"
+    },
+    "items": [
+      {
+        "id": "sun-alu-paratha",
+        "name": "Chicken MO: MO:",
+        "description": "Steamed dumpling with chicken filling inside and price is per plate",
+        "price": 150,
+        "photo": "/uploads/u3v5lqei0yr3uehj6d84k0pwq.jpg",
+        "dayId": "day-1",
+        "dayLabel": "Sunday",
+        "date": "2026-04-19",
+        "note": "Comfort plates for teams easing into the week.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 150
+      },
+      {
+        "id": "sun-kauli-paratha",
+        "name": "Buff Sausage",
+        "description": "Buff Sausage price per stick",
+        "price": 50,
+        "photo": "/uploads/aorerz1cvxkbvcxcv1k8ribdd.jpg",
+        "dayId": "day-1",
+        "dayLabel": "Sunday",
+        "date": "2026-04-19",
+        "note": "Comfort plates for teams easing into the week.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 50
+      },
+      {
+        "id": "tue-traditional-bites",
+        "name": "Sabudhana Chop",
+        "description": "Crispy deep fried sabudhana with potato",
+        "price": 320,
+        "photo": "/uploads/o3w94i1vy8mfj7v6zqgjqzsg5.jpg",
+        "dayId": "day-3",
+        "dayLabel": "Tuesday",
+        "date": "2026-04-21",
+        "note": "Midweek lunch with warm soup and filling mains.",
+        "category": "plates",
+        "quantity": 1,
+        "lineTotal": 320
+      }
+    ],
+    "total": 520
+  }
+]

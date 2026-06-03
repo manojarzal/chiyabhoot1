@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: bhancha6
+    env: node
+    plan: free
+    branch: main
+    buildCommand: npm run build
+    startCommand: npm start
+    disk: 100
+    autoDeploy: true
