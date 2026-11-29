@@ -23,15 +23,15 @@ const defaultOrder = {
 };
 
 const routes = {
-  home: "#/",
-  menu: "#/menu",
-  work: "#/work",
-  order: "#/order",
-  location: "#/location",
-  about: "#/about",
-  login: "#/login",
-  admin: "#/admin",
-  adminOrders: "#/admin/orders",
+  home: "#home",
+  menu: "#menu",
+  work: "#work",
+  order: "#order",
+  location: "#location",
+  about: "#about",
+  login: "#login",
+  admin: "#admin",
+  adminOrders: "#admin-orders",
 };
 
 function formatMoney(value) {
@@ -104,18 +104,16 @@ function readRouteFromHash() {
     return hash;
   }
 
-  return routes.home;
+  const legacyHash = hash.replace(/^#\//, "#").replaceAll("/", "-");
+  if (legacyHash === "#") {
+    return routes.home;
+  }
+
+  return Object.values(routes).includes(legacyHash) ? legacyHash : routes.home;
 }
 
 async function fetchJson(url, options) {
-  // Resolve API base: when running dev frontend on Vite (different port),
-  // point requests to the backend server port so we don't fetch index.html.
-  const devBackendPort = "8788";
-  const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  const runningOnVitePort = isLocalhost && (window.location.port && window.location.port.startsWith("417"));
-  const base = runningOnVitePort ? `http://localhost:${devBackendPort}` : "";
-
-  const response = await fetch(base + url, options);
+  const response = await fetch(url, options);
 
   const text = await response.text();
 
