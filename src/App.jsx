@@ -108,14 +108,7 @@ function readRouteFromHash() {
 }
 
 async function fetchJson(url, options) {
-  // Resolve API base: when running dev frontend on Vite (different port),
-  // point requests to the backend server port so we don't fetch index.html.
-  const devBackendPort = "8788";
-  const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  const runningOnVitePort = isLocalhost && (window.location.port && window.location.port.startsWith("417"));
-  const base = runningOnVitePort ? `http://localhost:${devBackendPort}` : "";
-
-  const response = await fetch(base + url, options);
+  const response = await fetch(url, options);
 
   const text = await response.text();
 
