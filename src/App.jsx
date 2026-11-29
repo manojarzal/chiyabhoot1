@@ -485,7 +485,7 @@ function App() {
         <article className="promo-card">
           <p>Today&apos;s menu</p>
           <strong>{featuredDay?.dayLabel}</strong>
-          <span>{featuredDay ? formatDateLabel(featuredDay.date) : ""}</span>
+          <span>{new Intl.DateTimeFormat("en-NP", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date())}</span>
         </article>
         <article className="promo-card">
           <p>Office-friendly pickup</p>
