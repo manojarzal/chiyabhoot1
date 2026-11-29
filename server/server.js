@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
 import { existsSync, createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
@@ -8,6 +9,13 @@ import { createUser, verifyUserPassword } from "./db.js";
 import { createStoredOrder, getStoredOrders } from "./order-store.js";
 import { createAdminToken, isValidAdminToken } from "./admin-auth.js";
 import { buildWhatsAppMessage, forwardOrderToWebhook } from "./order-delivery.js";
+import {
+  getProductImage,
+  isSupportedProductImageType,
+  MAX_PRODUCT_IMAGE_SIZE,
+  productImageUrl,
+  storeProductImage,
+} from "./product-images.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -225,6 +233,13 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && url.pathname === "/api/upload-photo") {
+      const authorization = request.headers.authorization || "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!isValidAdminToken(token)) {
+        sendJson(response, 401, { error: "Admin authorization is required." });
+        return;
+      }
+
       if (!request.headers["content-type"]?.includes("multipart/form-data")) {
         sendJson(response, 400, { error: "Expected multipart/form-data." });
         return;
@@ -235,7 +250,7 @@ const server = createServer(async (request, response) => {
       const form = formidable({
         uploadDir,
         keepExtensions: true,
-        maxFileSize: 20 * 1024 * 1024,
+        maxFileSize: MAX_PRODUCT_IMAGE_SIZE,
       });
 
       const { files } = await new Promise((resolve, reject) => {
@@ -255,8 +270,44 @@ const server = createServer(async (request, response) => {
       }
 
       const savedPath = uploadedFile.filepath || uploadedFile.path;
-      const filename = path.basename(savedPath);
-      sendJson(response, 200, { url: `/uploads/${filename}` });
+      const contentType = uploadedFile.mimetype || "";
+      if (!isSupportedProductImageType(contentType)) {
+        await unlink(savedPath).catch(() => {});
+        sendJson(response, 415, { error: "Use a JPEG, PNG, WebP, or AVIF image." });
+        return;
+      }
+
+      try {
+        const pathname = await storeProductImage(await readFile(savedPath), contentType);
+        sendJson(response, 200, { pathname, url: productImageUrl(pathname) });
+      } finally {
+        await unlink(savedPath).catch(() => {});
+      }
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/product-image") {
+      const pathname = url.searchParams.get("pathname");
+      const result = await getProductImage(pathname, request.headers["if-none-match"]);
+      if (!result) {
+        sendJson(response, 404, { error: "Product image not found." });
+        return;
+      }
+
+      const headers = {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        ETag: result.blob.etag,
+        "Content-Type": result.blob.contentType,
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (result.statusCode === 304) {
+        response.writeHead(304, headers);
+        response.end();
+        return;
+      }
+
+      response.writeHead(200, headers);
+      Readable.fromWeb(result.stream).pipe(response);
       return;
     }
 

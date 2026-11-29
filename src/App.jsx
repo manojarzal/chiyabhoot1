@@ -838,14 +838,14 @@ function App() {
 
       const response = await fetch("/api/upload-photo", {
         method: "POST",
+        headers: { Authorization: `Bearer ${user?.token || ""}` },
         body: formData,
       });
 
-      if (!response.ok) {
-        throw new Error("Photo upload failed.");
-      }
-
       const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Photo upload failed.");
+      }
 
       // Update the admin draft with the new photo URL
       setAdminDraft((current) =>
@@ -1081,7 +1081,7 @@ function App() {
                         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp,image/avif"
                             onChange={(event) => handlePhotoUpload(event, day.id, item.id)}
                             disabled={uploadingPhotoFor === `${day.id}-${item.id}`}
                           />
