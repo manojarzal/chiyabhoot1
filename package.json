@@ -7,14 +7,15 @@
     "dev": "vite",
     "dev:all": "node scripts/dev-all.js",
     "build": "vite build",
-    "server": "node server/server.js",
-    "start": "node server/server.js",
+    "server": "node --env-file-if-exists=.env.development.local server/server.js",
+    "start": "node --env-file-if-exists=.env.development.local server/server.js",
     "docker:build": "docker build -t bhancha6 .",
     "docker:run": "docker run --rm -p 8787:8787 bhancha6"
   },
   "dependencies": {
     "formidable": "^3.0.0",
     "nitro": "^3.0.261103-rc",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "sqlite3": "^6.0.1"

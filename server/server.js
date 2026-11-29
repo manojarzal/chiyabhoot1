@@ -4,7 +4,10 @@ import { existsSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
-import { createUser, verifyUserPassword, createOrder, getAllOrders } from "./db.js";
+import { createUser, verifyUserPassword } from "./db.js";
+import { createStoredOrder, getStoredOrders } from "./order-store.js";
+import { createAdminToken, isValidAdminToken } from "./admin-auth.js";
+import { buildWhatsAppMessage, forwardOrderToWebhook } from "./order-delivery.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,41 +55,6 @@ function parseRequestBody(request) {
 
     request.on("error", reject);
   });
-}
-
-function buildWhatsAppMessage({ customer, items, total, settings }) {
-  const lines = [
-    "New Bhancha 6 order",
-    `Name: ${customer.customerName}`,
-    `Phone: ${customer.phone}`,
-    `Office/Pickup: ${customer.office || "Not provided"}`,
-    `Pickup time: ${customer.pickupTime || settings.pickupWindow}`,
-    `Payment: ${customer.paymentMethod === "online" ? "Online payment" : "Cash on pickup"}`,
-    "Items:",
-    ...items.map((item) => `- ${item.quantity} x ${item.name} (${item.dayLabel}) = Rs ${item.lineTotal}`),
-    `Total: Rs ${total}`,
-    `Note: ${customer.note || "No note"}`,
-  ];
-
-  return lines.join("\n");
-}
-
-async function forwardOrderToWebhook(payload, webhookUrl) {
-  if (!webhookUrl) {
-    return { delivered: false, reason: "Webhook URL not configured." };
-  }
-
-  const response = await fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Webhook returned ${response.status}.`);
-  }
-
-  return { delivered: true };
 }
 
 function serveFile(response, filePath) {
@@ -174,12 +142,12 @@ const server = createServer(async (request, response) => {
         };
       }
 
-      await createOrder(orderRecord);
+      await createStoredOrder(orderRecord);
 
       sendJson(response, 200, {
         message: webhookResult.delivered
           ? "Order sent to the restaurant WhatsApp workflow."
-          : `Order saved locally. ${webhookResult.reason}`,
+          : `Order saved successfully. ${webhookResult.reason}`,
         order: orderRecord,
         webhook: webhookResult,
       });
@@ -187,10 +155,17 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "GET" && url.pathname === "/api/orders") {
+      const authorization = request.headers.authorization || "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!isValidAdminToken(token)) {
+        sendJson(response, 401, { error: "Admin authorization is required." });
+        return;
+      }
+
       try {
-        const orders = await getAllOrders();
+        const orders = await getStoredOrders();
         sendJson(response, 200, { orders });
-      } catch (err) {
+      } catch {
         sendJson(response, 500, { error: "Unable to read orders." });
       }
       return;
@@ -204,7 +179,7 @@ const server = createServer(async (request, response) => {
         sendJson(response, 200, {
           email: "admin",
           isAdmin: true,
-          token: `admin-token-${Date.now()}`,
+          token: createAdminToken(),
         });
         return;
       }

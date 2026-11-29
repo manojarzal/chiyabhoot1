@@ -174,7 +174,9 @@ function App() {
       setOrdersError("");
 
       try {
-        const data = await fetchJson("/api/orders");
+        const data = await fetchJson("/api/orders", {
+          headers: { Authorization: `Bearer ${user.token}` },
+        });
         setOrders(Array.isArray(data.orders) ? data.orders : []);
       } catch (err) {
         setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
@@ -320,7 +322,7 @@ function App() {
 
   function updateQuantity(itemId, delta) {
     setQuantities((current) => {
-      const nextValue = Math.max(0, (current[itemId] || 0) + delta);
+      const nextValue = Math.min(25, Math.max(0, (current[itemId] || 0) + delta));
       return { ...current, [itemId]: nextValue };
     });
   }
@@ -1128,7 +1130,9 @@ function App() {
               onClick={async () => {
                 setOrdersLoading(true);
                 try {
-                  const data = await fetchJson("/api/orders");
+                  const data = await fetchJson("/api/orders", {
+                    headers: { Authorization: `Bearer ${user?.token || ""}` },
+                  });
                   setOrders(Array.isArray(data.orders) ? data.orders : []);
                 } catch (err) {
                   setOrdersError(getApiErrorMessage(err, "Unable to load orders."));

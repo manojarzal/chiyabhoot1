@@ -1,4 +1,5 @@
 import { defineHandler } from "nitro";
+import { createAdminToken } from "../../../server/admin-auth.js";
 
 const adminPasscode = process.env.ADMIN_PASSCODE || "bhancha6-admin";
 
@@ -30,7 +31,7 @@ export default defineHandler(async (event) => {
   return new Response(JSON.stringify({
     email: "admin",
     isAdmin: true,
-    token: `admin-token-${Date.now()}`,
+    token: createAdminToken(),
   }), {
     status: 200,
     headers: {
