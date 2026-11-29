@@ -1,10 +1,21 @@
 import { createServer } from "node:http";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
 import { existsSync, createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
-import { createUser, verifyUserPassword, createOrder, getAllOrders } from "./db.js";
+import { createUser, verifyUserPassword } from "./db.js";
+import { createStoredOrder, getStoredOrders } from "./order-store.js";
+import { createAdminToken, isValidAdminToken } from "./admin-auth.js";
+import { buildWhatsAppMessage, forwardOrderToWebhook } from "./order-delivery.js";
+import {
+  getProductImage,
+  isSupportedProductImageType,
+  MAX_PRODUCT_IMAGE_SIZE,
+  productImageUrl,
+  storeProductImage,
+} from "./product-images.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +29,7 @@ const uploadDir = path.join(projectRoot, "server", "uploads");
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -52,41 +64,6 @@ function parseRequestBody(request) {
 
     request.on("error", reject);
   });
-}
-
-function buildWhatsAppMessage({ customer, items, total, settings }) {
-  const lines = [
-    "New Bhancha 6 order",
-    `Name: ${customer.customerName}`,
-    `Phone: ${customer.phone}`,
-    `Office/Pickup: ${customer.office || "Not provided"}`,
-    `Pickup time: ${customer.pickupTime || settings.pickupWindow}`,
-    `Payment: ${customer.paymentMethod === "online" ? "Online payment" : "Cash on pickup"}`,
-    "Items:",
-    ...items.map((item) => `- ${item.quantity} x ${item.name} (${item.dayLabel}) = Rs ${item.lineTotal}`),
-    `Total: Rs ${total}`,
-    `Note: ${customer.note || "No note"}`,
-  ];
-
-  return lines.join("\n");
-}
-
-async function forwardOrderToWebhook(payload, webhookUrl) {
-  if (!webhookUrl) {
-    return { delivered: false, reason: "Webhook URL not configured." };
-  }
-
-  const response = await fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Webhook returned ${response.status}.`);
-  }
-
-  return { delivered: true };
 }
 
 function serveFile(response, filePath) {
@@ -174,12 +151,12 @@ const server = createServer(async (request, response) => {
         };
       }
 
-      await createOrder(orderRecord);
+      await createStoredOrder(orderRecord);
 
       sendJson(response, 200, {
         message: webhookResult.delivered
           ? "Order sent to the restaurant WhatsApp workflow."
-          : `Order saved locally. ${webhookResult.reason}`,
+          : `Order saved successfully. ${webhookResult.reason}`,
         order: orderRecord,
         webhook: webhookResult,
       });
@@ -187,10 +164,17 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "GET" && url.pathname === "/api/orders") {
+      const authorization = request.headers.authorization || "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!isValidAdminToken(token)) {
+        sendJson(response, 401, { error: "Admin authorization is required." });
+        return;
+      }
+
       try {
-        const orders = await getAllOrders();
+        const orders = await getStoredOrders();
         sendJson(response, 200, { orders });
-      } catch (err) {
+      } catch {
         sendJson(response, 500, { error: "Unable to read orders." });
       }
       return;
@@ -204,7 +188,7 @@ const server = createServer(async (request, response) => {
         sendJson(response, 200, {
           email: "admin",
           isAdmin: true,
-          token: `admin-token-${Date.now()}`,
+          token: createAdminToken(),
         });
         return;
       }
@@ -249,6 +233,13 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && url.pathname === "/api/upload-photo") {
+      const authorization = request.headers.authorization || "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!isValidAdminToken(token)) {
+        sendJson(response, 401, { error: "Admin authorization is required." });
+        return;
+      }
+
       if (!request.headers["content-type"]?.includes("multipart/form-data")) {
         sendJson(response, 400, { error: "Expected multipart/form-data." });
         return;
@@ -259,7 +250,7 @@ const server = createServer(async (request, response) => {
       const form = formidable({
         uploadDir,
         keepExtensions: true,
-        maxFileSize: 20 * 1024 * 1024,
+        maxFileSize: MAX_PRODUCT_IMAGE_SIZE,
       });
 
       const { files } = await new Promise((resolve, reject) => {
@@ -279,8 +270,44 @@ const server = createServer(async (request, response) => {
       }
 
       const savedPath = uploadedFile.filepath || uploadedFile.path;
-      const filename = path.basename(savedPath);
-      sendJson(response, 200, { url: `/uploads/${filename}` });
+      const contentType = uploadedFile.mimetype || "";
+      if (!isSupportedProductImageType(contentType)) {
+        await unlink(savedPath).catch(() => {});
+        sendJson(response, 415, { error: "Use a JPEG, PNG, WebP, or AVIF image." });
+        return;
+      }
+
+      try {
+        const pathname = await storeProductImage(await readFile(savedPath), contentType);
+        sendJson(response, 200, { pathname, url: productImageUrl(pathname) });
+      } finally {
+        await unlink(savedPath).catch(() => {});
+      }
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/product-image") {
+      const pathname = url.searchParams.get("pathname");
+      const result = await getProductImage(pathname, request.headers["if-none-match"]);
+      if (!result) {
+        sendJson(response, 404, { error: "Product image not found." });
+        return;
+      }
+
+      const headers = {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        ETag: result.blob.etag,
+        "Content-Type": result.blob.contentType,
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (result.statusCode === 304) {
+        response.writeHead(304, headers);
+        response.end();
+        return;
+      }
+
+      response.writeHead(200, headers);
+      Readable.fromWeb(result.stream).pipe(response);
       return;
     }
 

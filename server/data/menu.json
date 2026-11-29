@@ -18,14 +18,14 @@
           "name": "Chicken MO: MO:",
           "description": "Steamed dumpling with chicken filling inside and price is per plate",
           "price": 150,
-          "photo": "/uploads/u3v5lqei0yr3uehj6d84k0pwq.jpg"
+          "photo": "/images/chicken-momo.webp"
         },
         {
           "id": "sun-kauli-paratha",
           "name": "Buff Sausage",
           "description": "Buff Sausage price per stick",
           "price": 50,
-          "photo": "/uploads/aorerz1cvxkbvcxcv1k8ribdd.jpg"
+          "photo": "/images/buff-sausage.webp"
         }
       ]
     },
@@ -47,7 +47,7 @@
           "name": "Milk tea",
           "description": "Very tasty milk tea and the price is per cup",
           "price": 40,
-          "photo": "/uploads/jn1yzehb0a34ahksqu6bz2g3b.jpg"
+          "photo": "/images/milk-tea.webp"
         }
       ]
     },
@@ -62,7 +62,7 @@
           "name": "Sabudhana Chop",
           "description": "Crispy deep fried sabudhana with potato",
           "price": 320,
-          "photo": "/uploads/o3w94i1vy8mfj7v6zqgjqzsg5.jpg"
+          "photo": "/images/sabudana-chop.webp"
         },
         {
           "id": "tue-veg-snack",
@@ -91,7 +91,7 @@
           "name": "ChowChow Fry",
           "description": "Noodle fry with Crispy chips on top",
           "price": 310,
-          "photo": "/uploads/lkmbfpn1l63ao23lz9t6x129d.jpg"
+          "photo": "/images/chowchow-fry.webp"
         }
       ]
     },

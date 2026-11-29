@@ -174,7 +174,9 @@ function App() {
       setOrdersError("");
 
       try {
-        const data = await fetchJson("/api/orders");
+        const data = await fetchJson("/api/orders", {
+          headers: { Authorization: `Bearer ${user.token}` },
+        });
         setOrders(Array.isArray(data.orders) ? data.orders : []);
       } catch (err) {
         setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
@@ -320,7 +322,7 @@ function App() {
 
   function updateQuantity(itemId, delta) {
     setQuantities((current) => {
-      const nextValue = Math.max(0, (current[itemId] || 0) + delta);
+      const nextValue = Math.min(25, Math.max(0, (current[itemId] || 0) + delta));
       return { ...current, [itemId]: nextValue };
     });
   }
@@ -836,14 +838,14 @@ function App() {
 
       const response = await fetch("/api/upload-photo", {
         method: "POST",
+        headers: { Authorization: `Bearer ${user?.token || ""}` },
         body: formData,
       });
 
-      if (!response.ok) {
-        throw new Error("Photo upload failed.");
-      }
-
       const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Photo upload failed.");
+      }
 
       // Update the admin draft with the new photo URL
       setAdminDraft((current) =>
@@ -1079,7 +1081,7 @@ function App() {
                         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp,image/avif"
                             onChange={(event) => handlePhotoUpload(event, day.id, item.id)}
                             disabled={uploadingPhotoFor === `${day.id}-${item.id}`}
                           />
@@ -1128,7 +1130,9 @@ function App() {
               onClick={async () => {
                 setOrdersLoading(true);
                 try {
-                  const data = await fetchJson("/api/orders");
+                  const data = await fetchJson("/api/orders", {
+                    headers: { Authorization: `Bearer ${user?.token || ""}` },
+                  });
                   setOrders(Array.isArray(data.orders) ? data.orders : []);
                 } catch (err) {
                   setOrdersError(getApiErrorMessage(err, "Unable to load orders."));
