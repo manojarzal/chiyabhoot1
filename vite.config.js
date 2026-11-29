@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 4173,
+    allowedHosts: ["sb-7js8q1dde8yd.vercel.run"],
     proxy: {
       "/api": "http://localhost:8787",
       "/uploads": "http://localhost:8787",
