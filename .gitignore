@@ -9,3 +9,5 @@ yarn-error.log*
 .DS_Store
 server/uploads/
 server/data/bhancha6.db
+.vercel
+.env*
