@@ -23,15 +23,15 @@ const defaultOrder = {
 };
 
 const routes = {
-  home: "#/",
-  menu: "#/menu",
-  work: "#/work",
-  order: "#/order",
-  location: "#/location",
-  about: "#/about",
-  login: "#/login",
-  admin: "#/admin",
-  adminOrders: "#/admin/orders",
+  home: "#home",
+  menu: "#menu",
+  work: "#work",
+  order: "#order",
+  location: "#location",
+  about: "#about",
+  login: "#login",
+  admin: "#admin",
+  adminOrders: "#admin-orders",
 };
 
 function formatMoney(value) {
@@ -104,7 +104,12 @@ function readRouteFromHash() {
     return hash;
   }
 
-  return routes.home;
+  const legacyHash = hash.replace(/^#\//, "#").replaceAll("/", "-");
+  if (legacyHash === "#") {
+    return routes.home;
+  }
+
+  return Object.values(routes).includes(legacyHash) ? legacyHash : routes.home;
 }
 
 async function fetchJson(url, options) {
