@@ -58,6 +58,54 @@ function buildInitialQuantities(menuDays) {
   return next;
 }
 
+function buildDefaultBanners(menuDays) {
+  const featuredDay = menuDays[0] || null;
+
+  return [
+    {
+      id: "banner-1",
+      eyebrow: "Chiya, comfort, and office breaks",
+      title: "चिया भूत IS POURING WARM ENERGY",
+      copy:
+        "A Nepali-English fusion cafe vibe with rotating comfort food, chai-time warmth, and quick weekday ordering for office teams around Lalitpur.",
+      cta: "Order now",
+      image:
+        "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?auto=format&fit=crop&w=1600&q=80",
+    },
+    {
+      id: "banner-2",
+      eyebrow: "This week at चिया भूत",
+      title: featuredDay ? `${featuredDay.dayLabel.toUpperCase()} MENU READY` : "TODAY'S MENU READY",
+      copy:
+        "Fast plates, warm bowls, and a simple online flow that gets lunch to the kitchen without the back-and-forth.",
+      cta: "Explore menu",
+      image:
+        "https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=1600&q=80",
+    },
+    {
+      id: "banner-3",
+      eyebrow: "Lunch for work",
+      title: "ORDER FAST. PICK UP EASY.",
+      copy:
+        "Built for office teams that want chiya, comfort, and lunch sorted quickly, with cash or online payment and WhatsApp-ready order routing.",
+      cta: "For work",
+      image:
+        "https://images.unsplash.com/photo-1565299507177-b0ac66763828?auto=format&fit=crop&w=1600&q=80",
+    },
+  ];
+}
+
+function mergeBannerSettings(savedBanners, menuDays) {
+  const defaults = buildDefaultBanners(menuDays);
+  const saved = Array.isArray(savedBanners) ? savedBanners : [];
+
+  return defaults.map((banner, index) => ({
+    ...banner,
+    ...(saved.find((candidate) => candidate.id === banner.id) || saved[index] || {}),
+    id: banner.id,
+  }));
+}
+
 function getApiErrorMessage(error, fallback) {
   if (error instanceof Error && error.message) {
     return error.message;
@@ -192,9 +240,13 @@ function App() {
     async function loadData() {
       try {
         const data = await fetchJson("/api/menu");
+        const nextSettings = {
+          ...data.settings,
+          banners: mergeBannerSettings(data.settings?.banners, data.menuDays),
+        };
         setMenuDays(data.menuDays);
-        setSettings(data.settings);
-        setAdminSettings(data.settings);
+        setSettings(nextSettings);
+        setAdminSettings(nextSettings);
         setAdminDraft(data.menuDays);
         setQuantities(buildInitialQuantities(data.menuDays));
       } catch (error) {
@@ -258,8 +310,8 @@ function App() {
   const orderTotal = selectedItems.reduce((sum, item) => sum + item.lineTotal, 0);
   const itemCount = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  const heroBanners = useMemo(
-    () => [
+  const heroBanners = useMemo(() => {
+    const defaults = [
       {
         id: "banner-1",
         eyebrow: "Chiya, comfort, and office breaks",
@@ -302,9 +354,19 @@ function App() {
         image:
           "https://images.unsplash.com/photo-1565299507177-b0ac66763828?auto=format&fit=crop&w=1600&q=80",
       },
-    ],
-    [featuredDay, featuredItem, settings],
-  );
+    ];
+    const configuredBanners = settings?.banners || [];
+
+    return defaults.map((banner, index) => ({
+      ...banner,
+      ...configuredBanners[index],
+      id: banner.id,
+      anchor: banner.anchor,
+      accent: banner.accent,
+      detail: banner.detail,
+      theme: banner.theme,
+    }));
+  }, [featuredDay, featuredItem, settings]);
 
   const activeBanner = heroBanners[activeBannerIndex] || heroBanners[0];
 
@@ -403,6 +465,45 @@ function App() {
     setAdminSettings((current) => ({ ...current, [name]: value }));
   }
 
+  function handleAdminBannerChange(bannerId, field, value) {
+    setAdminSettings((current) => ({
+      ...current,
+      banners: current.banners.map((banner) =>
+        banner.id === bannerId ? { ...banner, [field]: value } : banner,
+      ),
+    }));
+  }
+
+  async function handleBannerPhotoUpload(event, bannerId) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploadingPhotoFor(bannerId);
+    setAdminError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("photo", file);
+
+      const response = await fetch("/api/upload-photo", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${user?.token || ""}` },
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Banner photo upload failed.");
+      }
+
+      handleAdminBannerChange(bannerId, "image", data.url);
+    } catch (error) {
+      setAdminError(getApiErrorMessage(error, "Banner photo upload failed."));
+    } finally {
+      setUploadingPhotoFor(null);
+      event.target.value = "";
+    }
+  }
+
   async function handleAdminSave(event) {
     event.preventDefault();
     setAdminMessage("");
@@ -418,7 +519,10 @@ function App() {
     try {
       const data = await fetchJson("/api/admin/menu", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${user?.token || ""}`,
+        },
         body: JSON.stringify({
           passcode: adminPasscode,
           menuDays: adminDraft,
@@ -1023,6 +1127,70 @@ function App() {
               />
             </label>
           </div>
+
+          <section className="admin-banner-section" aria-labelledby="admin-banner-heading">
+            <div>
+              <p className="eyebrow">Homepage</p>
+              <h3 id="admin-banner-heading">Hero banners</h3>
+              <p>Update each banner&apos;s copy and photo. Changes appear on the homepage after saving.</p>
+            </div>
+            <div className="admin-banner-list">
+              {(adminSettings?.banners || []).map((banner, index) => (
+                <article className="admin-banner-card" key={banner.id}>
+                  <div className="admin-banner-heading">
+                    <h4>Banner {index + 1}</h4>
+                    <img className="admin-banner-preview" src={banner.image} alt={`Preview of banner ${index + 1}`} />
+                  </div>
+                  <div className="admin-banner-fields">
+                    <label>
+                      Eyebrow
+                      <input
+                        value={banner.eyebrow}
+                        maxLength={100}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "eyebrow", event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Headline
+                      <input
+                        value={banner.title}
+                        maxLength={180}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "title", event.target.value)}
+                      />
+                    </label>
+                    <label className="full-width">
+                      Description
+                      <textarea
+                        value={banner.copy}
+                        rows="3"
+                        maxLength={500}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "copy", event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Button text
+                      <input
+                        value={banner.cta}
+                        maxLength={50}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "cta", event.target.value)}
+                      />
+                    </label>
+                    <label className="full-width">
+                      Banner photo
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        onChange={(event) => handleBannerPhotoUpload(event, banner.id)}
+                        disabled={uploadingPhotoFor === banner.id}
+                      />
+                      <span className="admin-banner-help">JPEG, PNG, WebP, or AVIF; maximum 8 MB.</span>
+                      {uploadingPhotoFor === banner.id ? <span role="status">Uploading photo...</span> : null}
+                    </label>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
 
           <div className="admin-day-list">
             {adminDraft.map((day) => (

@@ -903,6 +903,58 @@ textarea {
   gap: 12px;
 }
 
+.admin-banner-section,
+.admin-banner-list,
+.admin-banner-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-banner-section > div:first-child h3 {
+  margin: 4px 0;
+}
+
+.admin-banner-section > div:first-child p:last-child,
+.admin-banner-help {
+  color: var(--muted);
+}
+
+.admin-banner-card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.admin-banner-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-banner-heading h4 {
+  margin: 0;
+}
+
+.admin-banner-preview {
+  width: 112px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--line);
+}
+
+.admin-banner-help {
+  font-size: 0.875rem;
+}
+
+.admin-banner-card textarea {
+  min-height: 92px;
+}
+
 .admin-day-card {
   padding: 16px;
   border-radius: 22px;
@@ -1088,7 +1140,8 @@ textarea {
 
   .admin-settings-grid,
   .admin-day-head,
-  .admin-item-row {
+  .admin-item-row,
+  .admin-banner-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

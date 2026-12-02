@@ -9,6 +9,8 @@ import { createUser, verifyUserPassword } from "./db.js";
 import { createStoredOrder, getStoredOrders } from "./order-store.js";
 import { createAdminToken, isValidAdminToken } from "./admin-auth.js";
 import { buildWhatsAppMessage, forwardOrderToWebhook } from "./order-delivery.js";
+import { getStoredMenu, saveStoredMenu } from "./menu-store.js";
+import { normalizeMenuContent } from "./menu-content.js";
 import {
   getProductImage,
   isSupportedProductImageType,
@@ -104,14 +106,16 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
 
     if (request.method === "GET" && url.pathname === "/api/menu") {
-      const menuData = await readJson(menuFilePath);
+      const fallbackMenu = await readJson(menuFilePath);
+      const menuData = await getStoredMenu(fallbackMenu);
       sendJson(response, 200, menuData);
       return;
     }
 
     if (request.method === "POST" && url.pathname === "/api/orders") {
       const body = await parseRequestBody(request);
-      const menuData = await readJson(menuFilePath);
+      const fallbackMenu = await readJson(menuFilePath);
+      const menuData = await getStoredMenu(fallbackMenu);
 
       if (!body.customer?.customerName || !body.customer?.phone || !body.items?.length) {
         sendJson(response, 400, { error: "Customer name, phone, and selected items are required." });
@@ -319,37 +323,20 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      if (!Array.isArray(body.menuDays) || !body.settings) {
-        sendJson(response, 400, { error: "Menu days and settings are required." });
+      const fallbackMenu = await readJson(menuFilePath);
+      const currentMenu = await getStoredMenu(fallbackMenu);
+      let normalizedMenu;
+      try {
+        normalizedMenu = normalizeMenuContent(body, currentMenu);
+      } catch (error) {
+        sendJson(response, 400, { error: error.message || "Invalid admin settings." });
         return;
       }
 
-      const normalizedMenu = {
-        settings: {
-          restaurantName: body.settings.restaurantName || "Bhancha 6",
-          location: body.settings.location || "Sanepa, Lalitpur, Nepal",
-          pickupWindow: body.settings.pickupWindow || "11:30 AM - 3:00 PM",
-          whatsAppNumber: body.settings.whatsAppNumber || "",
-          webhookUrl: body.settings.webhookUrl || "",
-        },
-        menuDays: body.menuDays.map((day) => ({
-          id: day.id,
-          dayLabel: day.dayLabel,
-          date: day.date,
-          note: day.note,
-          items: day.items.map((item) => ({
-            id: item.id,
-            name: item.name,
-            description: item.description,
-            price: Number(item.price) || 0,
-            photo: item.photo || "",
-          })),
-        })),
-      };
-
+      await saveStoredMenu(normalizedMenu);
       await writeJson(menuFilePath, normalizedMenu);
       sendJson(response, 200, {
-        message: "Menu, contact info, and webhook settings updated.",
+        message: "Menu, banners, contact info, and webhook settings updated.",
         ...normalizedMenu,
       });
       return;
