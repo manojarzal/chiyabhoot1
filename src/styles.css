@@ -1006,10 +1006,11 @@ textarea {
   gap: 14px;
 }
 
-.footer-brand strong {
-  display: block;
-  font-family: "Fraunces", serif;
-  font-size: 1.2rem;
+.footer-logo {
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .brand-text strong,
@@ -1025,74 +1026,10 @@ textarea {
   margin-top: 4px;
 }
 
-.brand-cup {
-  position: absolute;
-  left: 11px;
-  bottom: 10px;
-  width: 22px;
-  height: 14px;
-  border-radius: 0 0 8px 8px;
-  background: #f8f8f1;
-}
-
-.brand-cup::after {
-  content: "";
-  position: absolute;
-  right: -5px;
-  top: 3px;
-  width: 8px;
-  height: 8px;
-  border: 2px solid #f8f8f1;
-  border-left: 0;
-  border-radius: 0 8px 8px 0;
-}
-
-.brand-steam {
-  position: absolute;
-  top: 8px;
-  width: 7px;
-  height: 14px;
-  border: 2px solid #f3f69b;
-  border-right: 0;
-  border-bottom: 0;
-  border-radius: 10px 0 0 0;
-  opacity: 0.95;
-}
-
-.steam-one {
-  left: 13px;
-}
-
-.steam-two {
-  left: 22px;
-  top: 6px;
-}
-
-.brand-eye {
-  position: absolute;
-  top: 16px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--green);
-}
-
-.eye-one {
-  left: 16px;
-}
-
-.eye-two {
-  left: 23px;
-}
-
 .footer-brand p {
-  margin: 4px 0 0;
+  max-width: 38ch;
+  margin: 0;
   color: rgba(248, 248, 241, 0.72);
-}
-
-.site-footer .brand-mark {
-  background: #f8f8f1;
-  color: var(--green);
 }
 
 .footer-links {

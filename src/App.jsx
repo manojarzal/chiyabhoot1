@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import logo from "./assets/logo.png";
+import footerLogo from "./assets/logo-footer.png";
 
 const paymentOptions = [
   { value: "cash", label: "Cash on pickup" },
@@ -1248,17 +1249,8 @@ function App() {
     return (
       <footer className="site-footer">
         <div className="footer-brand">
-          <span className="brand-mark" aria-hidden="true">
-            <span className="brand-cup" />
-            <span className="brand-steam steam-one" />
-            <span className="brand-steam steam-two" />
-            <span className="brand-eye eye-one" />
-            <span className="brand-eye eye-two" />
-          </span>
-          <div>
-            <strong>चिया भूत</strong>
-            <p>Cozy Nepali-English fusion comfort for Sanepa office hours.</p>
-          </div>
+          <img src={footerLogo} alt="चिया भूत logo" className="footer-logo" />
+          <p>Cozy Nepali-English fusion comfort for Sanepa office hours.</p>
         </div>
         <nav className="footer-links">
           <a href={routes.home}>Home</a>
