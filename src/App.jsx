@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import logo from "./assets/logo.png";
 import footerLogo from "./assets/logo-footer.png";
 
 const paymentOptions = [
@@ -1308,7 +1307,7 @@ function App() {
         <nav className="nav-left">
           <a className="brand" href={routes.home}>
             <span className="brand-mark" aria-hidden="true">
-              <img src={logo} alt="चिया भूत logo" className="brand-logo" />
+              <img src={footerLogo} alt="चिया भूत logo" className="brand-logo" />
             </span>
             <span className="brand-text">
               <strong>चिया भूत</strong>

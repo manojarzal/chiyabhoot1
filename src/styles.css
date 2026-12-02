@@ -105,7 +105,7 @@ a {
   width: 120px;
   height: 120px;
   border-radius: 0;
-  background: var(--bg);
+  background: transparent;
   overflow: visible;
 }
 
