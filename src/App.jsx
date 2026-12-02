@@ -489,7 +489,7 @@ function App() {
         </article>
         <article className="promo-card">
           <p>Office-friendly pickup</p>
-          <strong>{settings?.pickupWindow}</strong>
+          <strong>11:00 AM - 8:00 PM</strong>
           <span>Fast handoff for lunch breaks.</span>
         </article>
         <a className="promo-card location-promo-card" href={routes.location} aria-label="View Chiya Bhoot location and map">
