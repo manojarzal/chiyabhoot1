@@ -325,8 +325,7 @@ label,
 }
 
 .hero-highlight span,
-.promo-card p,
-.menu-card-meta span {
+.promo-card p {
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -534,12 +533,6 @@ label,
   padding: 20px 20px 22px;
 }
 
-.menu-card-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--green);
-}
 
 .menu-card h2 {
   margin: 10px 0 8px;

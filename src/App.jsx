@@ -483,9 +483,9 @@ function App() {
     return (
       <section className="promo-grid">
         <article className="promo-card">
-          <p>Today&apos;s menu</p>
-          <strong>{featuredDay?.dayLabel}</strong>
-          <span>{new Intl.DateTimeFormat("en-NP", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date())}</span>
+          <p>Our menu</p>
+          <strong>Fresh rotation</strong>
+          <span>Lunch plates, warm bowls, and quick bites.</span>
         </article>
         <article className="promo-card">
           <p>Office-friendly pickup</p>
@@ -535,22 +535,13 @@ function App() {
                   )}
                 </div>
                 <div className="menu-card-body">
-                  <div className="menu-card-meta">
-                    <span>{item.dayLabel}</span>
-                    <span>{formatDateLabel(item.date)}</span>
-                  </div>
                   <h2>{item.name}</h2>
                   <p>{item.description}</p>
-                  <div className="menu-card-tags">
-                    <span>
-                      {item.category === "plates"
-                        ? "Signature"
-                        : item.category === "bowls"
-                          ? "Warm bowl"
-                          : "Quick bite"}
-                    </span>
-                    <span>{item.dayLabel}</span>
-                  </div>
+                  {item.category !== "plates" && (
+                    <div className="menu-card-tags">
+                      <span>{item.category === "bowls" ? "Warm bowl" : "Quick bite"}</span>
+                    </div>
+                  )}
                   <div className="menu-card-footer">
                     <strong>{formatMoney(item.price)}</strong>
                     <div className="card-order-row">
