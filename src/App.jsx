@@ -492,11 +492,11 @@ function App() {
           <strong>{settings?.pickupWindow}</strong>
           <span>Fast handoff for lunch breaks.</span>
         </article>
-        <article className="promo-card">
+        <a className="promo-card location-promo-card" href={routes.location} aria-label="View Chiya Bhoot location and map">
           <p>Location</p>
           <strong>Sanepa, Lalitpur</strong>
-          <span>Short lunch trip, big comfort food energy.</span>
-        </article>
+          <span>View our location and map.</span>
+        </a>
       </section>
     );
   }
@@ -732,6 +732,25 @@ function App() {
             <p>WhatsApp orders: {settings?.whatsAppNumber}</p>
           </div>
           <a className="hero-cta" href={routes.order}>Start your order</a>
+        </section>
+        <section className="location-map-section" aria-labelledby="location-map-heading">
+          <div className="location-map-heading">
+            <div>
+              <p className="eyebrow">Find us</p>
+              <h3 id="location-map-heading">CHIYA BHOOT, Sanepa</h3>
+            </div>
+            <a href="https://share.google/WYFS1fs4RVgo8bvut" target="_blank" rel="noreferrer">
+              Open in Google Maps
+            </a>
+          </div>
+          <iframe
+            className="location-map"
+            title="Map showing CHIYA BHOOT in Sanepa, Lalitpur"
+            src="https://www.google.com/maps?q=CHIYA%20BHOOT%2C%20Sanepa%2C%20Lalitpur&output=embed"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
         </section>
       </section>
     );
