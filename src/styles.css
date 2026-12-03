@@ -890,6 +890,138 @@ textarea {
   box-shadow: 0 18px 34px rgba(35, 74, 54, 0.18);
 }
 
+.primary-button:disabled,
+.secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.order-review {
+  display: grid;
+  gap: 16px;
+  max-width: 850px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.order-review .section-heading p:last-child {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.order-review-card,
+.order-confirmation {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.order-review-card {
+  display: grid;
+  gap: 24px;
+}
+
+.order-review-items h3,
+.order-review-customer h3 {
+  margin: 0 0 12px;
+  font-family: "Fraunces", serif;
+  font-size: 1.4rem;
+}
+
+.order-review-row,
+.order-review-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+
+.order-review-total {
+  color: var(--green);
+  font-weight: 800;
+}
+
+.order-review-customer dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.order-review-customer dl div {
+  display: grid;
+  gap: 3px;
+}
+
+.order-review-customer dt,
+.confirmation-number span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.order-review-customer dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-review-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.order-confirmation {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 680px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.confirmation-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: var(--green);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.order-confirmation h2 {
+  margin: 0;
+  font-family: "Fraunces", serif;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.05;
+}
+
+.confirmation-copy {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.confirmation-number {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface-soft);
+}
+
+.confirmation-number strong {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-size: 1rem;
+}
+
 .status {
   margin: 0;
   padding: 12px 14px;
@@ -1209,6 +1341,10 @@ textarea {
 }
 
 @media (min-width: 760px) {
+  .order-review-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .app-shell {
     width: min(1280px, calc(100% - 40px));
     padding-top: 20px;

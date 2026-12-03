@@ -32,6 +32,7 @@ const routes = {
   login: "#login",
   admin: "#admin",
   adminOrders: "#admin-orders",
+  confirmation: "#confirmation",
 };
 
 function formatMoney(value) {
@@ -148,6 +149,10 @@ function buildItemTheme(category) {
 function readRouteFromHash() {
   const hash = window.location.hash || routes.home;
 
+  if (hash.startsWith(`${routes.confirmation}/`)) {
+    return routes.confirmation;
+  }
+
   if (Object.values(routes).includes(hash)) {
     return hash;
   }
@@ -158,6 +163,17 @@ function readRouteFromHash() {
   }
 
   return Object.values(routes).includes(legacyHash) ? legacyHash : routes.home;
+}
+
+function readConfirmationOrderNumber() {
+  const prefix = `${routes.confirmation}/`;
+  if (!window.location.hash.startsWith(prefix)) return "";
+
+  try {
+    return decodeURIComponent(window.location.hash.slice(prefix.length));
+  } catch {
+    return "";
+  }
 }
 
 async function fetchJson(url, options) {
@@ -188,8 +204,8 @@ function App() {
   const [adminPasscode, setAdminPasscode] = useState("");
   const [adminDraft, setAdminDraft] = useState([]);
   const [adminSettings, setAdminSettings] = useState(null);
-  const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [adminMessage, setAdminMessage] = useState("");
   const [adminError, setAdminError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -266,8 +282,19 @@ function App() {
 
     syncRoute();
     window.addEventListener("hashchange", syncRoute);
-    return () => window.removeEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
   }, []);
+
+  useEffect(() => {
+    if (currentRoute !== routes.confirmation) return undefined;
+
+    const frameId = window.requestAnimationFrame(() => window.scrollTo(0, 0));
+    return () => window.cancelAnimationFrame(frameId);
+  }, [currentRoute]);
 
   const allMenuItems = useMemo(
     () =>
@@ -394,9 +421,8 @@ function App() {
     setOrder((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmitOrder(event) {
+  function handleSubmitOrder(event) {
     event.preventDefault();
-    setStatusMessage("");
     setErrorMessage("");
 
     if (!selectedItems.length) {
@@ -409,6 +435,11 @@ function App() {
       return;
     }
 
+    setIsReviewingOrder(true);
+  }
+
+  async function handleConfirmOrder() {
+    setErrorMessage("");
     setSubmittingOrder(true);
 
     try {
@@ -422,9 +453,16 @@ function App() {
         }),
       });
 
-      setStatusMessage(data.message || "Order sent successfully.");
+      const orderNumber = data.order?.id;
+      if (!orderNumber) {
+        throw new Error("Your order was saved, but its confirmation number was not returned.");
+      }
+
       setOrder(defaultOrder);
       setQuantities(buildInitialQuantities(menuDays));
+      setIsReviewingOrder(false);
+      window.history.pushState(null, "", `${routes.confirmation}/${encodeURIComponent(orderNumber)}`);
+      setCurrentRoute(routes.confirmation);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, "Unable to send order right now."));
     } finally {
@@ -693,6 +731,67 @@ function App() {
   }
 
   function renderOrderSection() {
+    if (isReviewingOrder) {
+      return (
+        <section className="order-review page-shell" aria-labelledby="order-review-heading">
+          <div className="section-heading">
+            <p className="eyebrow">Almost there</p>
+            <h2 id="order-review-heading">Review your order</h2>
+            <p>Are you done with your selection? Check the details before sending it to the kitchen.</p>
+          </div>
+
+          <div className="order-review-card">
+            <div className="order-review-items">
+              <h3>Your selection</h3>
+              {selectedItems.map((item) => (
+                <div className="order-review-row" key={item.id}>
+                  <span>{item.quantity} × {item.name}</span>
+                  <strong>{formatMoney(item.lineTotal)}</strong>
+                </div>
+              ))}
+              <div className="order-review-total">
+                <span>{itemCount} items · Total</span>
+                <strong>{formatMoney(orderTotal)}</strong>
+              </div>
+            </div>
+
+            <div className="order-review-customer">
+              <h3>Pickup details</h3>
+              <dl>
+                <div><dt>Name</dt><dd>{order.customerName}</dd></div>
+                <div><dt>Phone</dt><dd>{order.phone}</dd></div>
+                {order.office ? <div><dt>Office or pickup</dt><dd>{order.office}</dd></div> : null}
+                {order.pickupTime ? <div><dt>Pickup time</dt><dd>{order.pickupTime}</dd></div> : null}
+                <div><dt>Payment</dt><dd>{paymentOptions.find((option) => option.value === order.paymentMethod)?.label}</dd></div>
+                {order.note ? <div><dt>Kitchen note</dt><dd>{order.note}</dd></div> : null}
+              </dl>
+            </div>
+
+            {errorMessage ? <p className="status error" role="alert">{errorMessage}</p> : null}
+
+            <div className="order-review-actions">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setIsReviewingOrder(false)}
+                disabled={submittingOrder}
+              >
+                Add more
+              </button>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={handleConfirmOrder}
+                disabled={submittingOrder}
+              >
+                {submittingOrder ? "Sending order..." : "Place order"}
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section className="order-layout page-shell" id="order-panel">
         <div className="order-copy">
@@ -827,14 +926,31 @@ function App() {
               />
             </label>
 
-            {statusMessage ? <p className="status success">{statusMessage}</p> : null}
-            {errorMessage ? <p className="status error">{errorMessage}</p> : null}
+            {errorMessage ? <p className="status error" role="alert">{errorMessage}</p> : null}
 
             <button className="primary-button" type="submit" disabled={submittingOrder}>
               {submittingOrder ? "Sending order..." : "Place order"}
             </button>
           </form>
         </div>
+      </section>
+    );
+  }
+
+  function renderConfirmationSection() {
+    const orderNumber = readConfirmationOrderNumber();
+
+    return (
+      <section className="order-confirmation page-shell" aria-labelledby="confirmation-heading">
+        <div className="confirmation-mark" aria-hidden="true">✓</div>
+        <p className="eyebrow">Order received</p>
+        <h2 id="confirmation-heading">Your order is confirmed.</h2>
+        <p className="confirmation-copy">Your order has been saved. Keep this number handy if you need to ask about it.</p>
+        <div className="confirmation-number">
+          <span>Order number</span>
+          <strong>{orderNumber || "Unavailable"}</strong>
+        </div>
+        <a className="hero-cta" href={routes.menu}>Order something else</a>
       </section>
     );
   }
@@ -1465,6 +1581,8 @@ function App() {
         return renderWorkSection();
       case routes.order:
         return renderOrderSection();
+      case routes.confirmation:
+        return renderConfirmationSection();
       case routes.location:
         return renderLocationSection();
       case routes.about:
@@ -1535,15 +1653,17 @@ function App() {
         </div>
       </header>
 
-      <a className="cart-link" href={routes.order} aria-label={`Shopping cart, ${itemCount} items`}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6" />
-          <circle cx="10" cy="20" r="1" />
-          <circle cx="18" cy="20" r="1" />
-        </svg>
-        <span>Cart</span>
-        <span className="cart-count" aria-hidden="true">{itemCount}</span>
-      </a>
+      {currentRoute !== routes.confirmation ? (
+        <a className="cart-link" href={routes.order} aria-label={`Shopping cart, ${itemCount} items`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6" />
+            <circle cx="10" cy="20" r="1" />
+            <circle cx="18" cy="20" r="1" />
+          </svg>
+          <span>Cart</span>
+          <span className="cart-count" aria-hidden="true">{itemCount}</span>
+        </a>
+      ) : null}
 
       {renderCurrentPage()}
       {renderFooter()}
