@@ -1472,41 +1472,63 @@ function App() {
           ) : (
             <>
               <h4>Today's orders</h4>
-              <table className="orders-table">
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Customer</th>
-                    <th>Phone</th>
-                    <th>Items</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    const todayKey = new Date().toISOString().slice(0, 10);
-                    const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
+              <div
+                className="orders-table-scroll"
+                role="region"
+                aria-label="Today's orders; scroll horizontally to see all columns"
+                tabIndex={0}
+              >
+                <table className="orders-table orders-table-detail">
+                  <thead>
+                    <tr>
+                      <th scope="col">Time</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Phone</th>
+                      <th scope="col">Items ordered</th>
+                      <th scope="col">Customer note</th>
+                      <th scope="col">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(() => {
+                      const todayKey = new Date().toISOString().slice(0, 10);
+                      const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
 
-                    if (!todays.length) {
-                      return (
-                        <tr>
-                          <td colSpan={5}>No orders received today.</td>
+                      if (!todays.length) {
+                        return (
+                          <tr>
+                            <td colSpan={6}>No orders received today.</td>
+                          </tr>
+                        );
+                      }
+
+                      return todays.map((o) => (
+                        <tr key={o.id}>
+                          <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
+                          <td>{o.customer?.customerName}</td>
+                          <td>{o.customer?.phone}</td>
+                          <td>
+                            {o.items?.length ? (
+                              <ul className="order-items-list">
+                                {o.items.map((item, index) => (
+                                  <li key={`${item.id || item.name}-${index}`}>
+                                    <span>{item.name}</span>
+                                    <strong>× {item.quantity}</strong>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="order-customer-note">{o.customer?.note || "No note"}</td>
+                          <td>{formatMoney(o.total)}</td>
                         </tr>
-                      );
-                    }
-
-                    return todays.map((o) => (
-                      <tr key={o.id}>
-                        <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
-                        <td>{o.customer?.customerName}</td>
-                        <td>{o.customer?.phone}</td>
-                        <td>{o.items?.reduce((s, i) => s + (i.quantity || 0), 0)}</td>
-                        <td>{formatMoney(o.total)}</td>
-                      </tr>
-                    ));
-                  })()}
-                </tbody>
-              </table>
+                      ));
+                    })()}
+                  </tbody>
+                </table>
+              </div>
 
               <h4 style={{ marginTop: 16 }}>Daily summary</h4>
               <table className="orders-table">
@@ -1653,7 +1675,7 @@ function App() {
         </div>
       </header>
 
-      {currentRoute !== routes.confirmation ? (
+      {currentRoute !== routes.confirmation && currentRoute !== routes.adminOrders ? (
         <a className="cart-link" href={routes.order} aria-label={`Shopping cart, ${itemCount} items`}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6" />

@@ -1099,10 +1099,19 @@ textarea {
   background: var(--surface);
 }
 
+.orders-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
 .orders-table {
   width: 100%;
   border-collapse: collapse;
   margin-top: 8px;
+}
+
+.orders-table-detail {
+  min-width: 760px;
 }
 
 .orders-table th,
@@ -1116,6 +1125,35 @@ textarea {
 .orders-table thead th {
   color: var(--green);
   font-weight: 800;
+}
+
+.order-items-list {
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-items-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-items-list strong {
+  flex: 0 0 auto;
+  color: var(--green);
+}
+
+.order-customer-note {
+  min-width: 180px;
+  max-width: 280px;
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: normal;
 }
 
 .about-card {
