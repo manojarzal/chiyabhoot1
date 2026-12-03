@@ -740,10 +740,77 @@ label,
 
 .selected-item {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   padding: 14px 0;
   border-top: 1px solid var(--line);
+}
+
+.selected-item-info,
+.selected-item-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.selected-item-info {
+  min-width: 0;
+}
+
+.selected-item-info strong {
+  overflow-wrap: anywhere;
+}
+
+.selected-item-actions {
+  justify-items: end;
+  flex-shrink: 0;
+}
+
+.order-quantity-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-quantity-control button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.order-quantity-control button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.order-quantity {
+  min-width: 1.5rem;
+  text-align: center;
+  font-weight: 800;
+}
+
+.remove-order-item {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.order-quantity-control button:focus-visible,
+.remove-order-item:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
 }
 
 .empty-state {

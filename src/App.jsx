@@ -720,13 +720,39 @@ function App() {
             {selectedItems.length ? (
               selectedItems.map((item) => (
                 <div className="selected-item" key={item.id}>
-                  <div>
-                    <strong>
-                      {item.quantity} x {item.name}
-                    </strong>
+                  <div className="selected-item-info">
+                    <strong>{item.name}</strong>
                     <p>{item.dayLabel}</p>
+                    <span>{formatMoney(item.lineTotal)}</span>
                   </div>
-                  <span>{formatMoney(item.lineTotal)}</span>
+                  <div className="selected-item-actions">
+                    <div className="order-quantity-control" role="group" aria-label={`Quantity for ${item.name}`}>
+                      <button
+                        type="button"
+                        aria-label={`Decrease ${item.name} quantity`}
+                        onClick={() => updateQuantity(item.id, -1)}
+                        disabled={item.quantity <= 1}
+                      >
+                        −
+                      </button>
+                      <span className="order-quantity" aria-live="polite">{item.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Increase ${item.name} quantity`}
+                        onClick={() => updateQuantity(item.id, 1)}
+                        disabled={item.quantity >= 25}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="remove-order-item"
+                      onClick={() => updateQuantity(item.id, -item.quantity)}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               ))
             ) : (
