@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import logo from "./assets/logo.png";
+import footerLogo from "./assets/logo-footer.png";
 
 const paymentOptions = [
   { value: "cash", label: "Cash on pickup" },
@@ -32,6 +32,7 @@ const routes = {
   login: "#login",
   admin: "#admin",
   adminOrders: "#admin-orders",
+  confirmation: "#confirmation",
 };
 
 function formatMoney(value) {
@@ -56,6 +57,54 @@ function buildInitialQuantities(menuDays) {
   });
 
   return next;
+}
+
+function buildDefaultBanners(menuDays) {
+  const featuredDay = menuDays[0] || null;
+
+  return [
+    {
+      id: "banner-1",
+      eyebrow: "Chiya, comfort, and office breaks",
+      title: "चिया भूत IS POURING WARM ENERGY",
+      copy:
+        "A Nepali-English fusion cafe vibe with rotating comfort food, chai-time warmth, and quick weekday ordering for office teams around Lalitpur.",
+      cta: "Order now",
+      image:
+        "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?auto=format&fit=crop&w=1600&q=80",
+    },
+    {
+      id: "banner-2",
+      eyebrow: "This week at चिया भूत",
+      title: featuredDay ? `${featuredDay.dayLabel.toUpperCase()} MENU READY` : "TODAY'S MENU READY",
+      copy:
+        "Fast plates, warm bowls, and a simple online flow that gets lunch to the kitchen without the back-and-forth.",
+      cta: "Explore menu",
+      image:
+        "https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=1600&q=80",
+    },
+    {
+      id: "banner-3",
+      eyebrow: "Lunch for work",
+      title: "ORDER FAST. PICK UP EASY.",
+      copy:
+        "Built for office teams that want chiya, comfort, and lunch sorted quickly, with cash or online payment and WhatsApp-ready order routing.",
+      cta: "For work",
+      image:
+        "https://images.unsplash.com/photo-1565299507177-b0ac66763828?auto=format&fit=crop&w=1600&q=80",
+    },
+  ];
+}
+
+function mergeBannerSettings(savedBanners, menuDays) {
+  const defaults = buildDefaultBanners(menuDays);
+  const saved = Array.isArray(savedBanners) ? savedBanners : [];
+
+  return defaults.map((banner, index) => ({
+    ...banner,
+    ...(saved.find((candidate) => candidate.id === banner.id) || saved[index] || {}),
+    id: banner.id,
+  }));
 }
 
 function getApiErrorMessage(error, fallback) {
@@ -100,6 +149,10 @@ function buildItemTheme(category) {
 function readRouteFromHash() {
   const hash = window.location.hash || routes.home;
 
+  if (hash.startsWith(`${routes.confirmation}/`)) {
+    return routes.confirmation;
+  }
+
   if (Object.values(routes).includes(hash)) {
     return hash;
   }
@@ -110,6 +163,17 @@ function readRouteFromHash() {
   }
 
   return Object.values(routes).includes(legacyHash) ? legacyHash : routes.home;
+}
+
+function readConfirmationOrderNumber() {
+  const prefix = `${routes.confirmation}/`;
+  if (!window.location.hash.startsWith(prefix)) return "";
+
+  try {
+    return decodeURIComponent(window.location.hash.slice(prefix.length));
+  } catch {
+    return "";
+  }
 }
 
 async function fetchJson(url, options) {
@@ -140,8 +204,8 @@ function App() {
   const [adminPasscode, setAdminPasscode] = useState("");
   const [adminDraft, setAdminDraft] = useState([]);
   const [adminSettings, setAdminSettings] = useState(null);
-  const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [isReviewingOrder, setIsReviewingOrder] = useState(false);
   const [adminMessage, setAdminMessage] = useState("");
   const [adminError, setAdminError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -166,6 +230,9 @@ function App() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
+  const [ordersActionError, setOrdersActionError] = useState("");
+  const [ordersActionMessage, setOrdersActionMessage] = useState("");
+  const [orderAction, setOrderAction] = useState(null);
 
   useEffect(() => {
     async function loadOrdersIfAdmin() {
@@ -192,9 +259,13 @@ function App() {
     async function loadData() {
       try {
         const data = await fetchJson("/api/menu");
+        const nextSettings = {
+          ...data.settings,
+          banners: mergeBannerSettings(data.settings?.banners, data.menuDays),
+        };
         setMenuDays(data.menuDays);
-        setSettings(data.settings);
-        setAdminSettings(data.settings);
+        setSettings(nextSettings);
+        setAdminSettings(nextSettings);
         setAdminDraft(data.menuDays);
         setQuantities(buildInitialQuantities(data.menuDays));
       } catch (error) {
@@ -214,8 +285,19 @@ function App() {
 
     syncRoute();
     window.addEventListener("hashchange", syncRoute);
-    return () => window.removeEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
   }, []);
+
+  useEffect(() => {
+    if (currentRoute !== routes.confirmation) return undefined;
+
+    const frameId = window.requestAnimationFrame(() => window.scrollTo(0, 0));
+    return () => window.cancelAnimationFrame(frameId);
+  }, [currentRoute]);
 
   const allMenuItems = useMemo(
     () =>
@@ -258,8 +340,8 @@ function App() {
   const orderTotal = selectedItems.reduce((sum, item) => sum + item.lineTotal, 0);
   const itemCount = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  const heroBanners = useMemo(
-    () => [
+  const heroBanners = useMemo(() => {
+    const defaults = [
       {
         id: "banner-1",
         eyebrow: "Chiya, comfort, and office breaks",
@@ -302,9 +384,19 @@ function App() {
         image:
           "https://images.unsplash.com/photo-1565299507177-b0ac66763828?auto=format&fit=crop&w=1600&q=80",
       },
-    ],
-    [featuredDay, featuredItem, settings],
-  );
+    ];
+    const configuredBanners = settings?.banners || [];
+
+    return defaults.map((banner, index) => ({
+      ...banner,
+      ...configuredBanners[index],
+      id: banner.id,
+      anchor: banner.anchor,
+      accent: banner.accent,
+      detail: banner.detail,
+      theme: banner.theme,
+    }));
+  }, [featuredDay, featuredItem, settings]);
 
   const activeBanner = heroBanners[activeBannerIndex] || heroBanners[0];
 
@@ -332,9 +424,8 @@ function App() {
     setOrder((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmitOrder(event) {
+  function handleSubmitOrder(event) {
     event.preventDefault();
-    setStatusMessage("");
     setErrorMessage("");
 
     if (!selectedItems.length) {
@@ -347,6 +438,11 @@ function App() {
       return;
     }
 
+    setIsReviewingOrder(true);
+  }
+
+  async function handleConfirmOrder() {
+    setErrorMessage("");
     setSubmittingOrder(true);
 
     try {
@@ -360,9 +456,16 @@ function App() {
         }),
       });
 
-      setStatusMessage(data.message || "Order sent successfully.");
+      const orderNumber = data.order?.id;
+      if (!orderNumber) {
+        throw new Error("Your order was saved, but its confirmation number was not returned.");
+      }
+
       setOrder(defaultOrder);
       setQuantities(buildInitialQuantities(menuDays));
+      setIsReviewingOrder(false);
+      window.history.pushState(null, "", `${routes.confirmation}/${encodeURIComponent(orderNumber)}`);
+      setCurrentRoute(routes.confirmation);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, "Unable to send order right now."));
     } finally {
@@ -403,6 +506,45 @@ function App() {
     setAdminSettings((current) => ({ ...current, [name]: value }));
   }
 
+  function handleAdminBannerChange(bannerId, field, value) {
+    setAdminSettings((current) => ({
+      ...current,
+      banners: current.banners.map((banner) =>
+        banner.id === bannerId ? { ...banner, [field]: value } : banner,
+      ),
+    }));
+  }
+
+  async function handleBannerPhotoUpload(event, bannerId) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploadingPhotoFor(bannerId);
+    setAdminError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("photo", file);
+
+      const response = await fetch("/api/upload-photo", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${user?.token || ""}` },
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Banner photo upload failed.");
+      }
+
+      handleAdminBannerChange(bannerId, "image", data.url);
+    } catch (error) {
+      setAdminError(getApiErrorMessage(error, "Banner photo upload failed."));
+    } finally {
+      setUploadingPhotoFor(null);
+      event.target.value = "";
+    }
+  }
+
   async function handleAdminSave(event) {
     event.preventDefault();
     setAdminMessage("");
@@ -418,7 +560,10 @@ function App() {
     try {
       const data = await fetchJson("/api/admin/menu", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${user?.token || ""}`,
+        },
         body: JSON.stringify({
           passcode: adminPasscode,
           menuDays: adminDraft,
@@ -483,20 +628,20 @@ function App() {
     return (
       <section className="promo-grid">
         <article className="promo-card">
-          <p>Today&apos;s menu</p>
-          <strong>{featuredDay?.dayLabel}</strong>
-          <span>{new Intl.DateTimeFormat("en-NP", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date())}</span>
+          <p>Our menu</p>
+          <strong>Fresh rotation</strong>
+          <span>Lunch plates, warm bowls, and quick bites.</span>
         </article>
         <article className="promo-card">
           <p>Office-friendly pickup</p>
-          <strong>{settings?.pickupWindow}</strong>
+          <strong>11:00 AM - 8:00 PM</strong>
           <span>Fast handoff for lunch breaks.</span>
         </article>
-        <article className="promo-card">
+        <a className="promo-card location-promo-card" href={routes.location} aria-label="View Chiya Bhoot location and map">
           <p>Location</p>
           <strong>Sanepa, Lalitpur</strong>
-          <span>Short lunch trip, big comfort food energy.</span>
-        </article>
+          <span>View our location and map.</span>
+        </a>
       </section>
     );
   }
@@ -535,22 +680,13 @@ function App() {
                   )}
                 </div>
                 <div className="menu-card-body">
-                  <div className="menu-card-meta">
-                    <span>{item.dayLabel}</span>
-                    <span>{formatDateLabel(item.date)}</span>
-                  </div>
                   <h2>{item.name}</h2>
                   <p>{item.description}</p>
-                  <div className="menu-card-tags">
-                    <span>
-                      {item.category === "plates"
-                        ? "Signature"
-                        : item.category === "bowls"
-                          ? "Warm bowl"
-                          : "Quick bite"}
-                    </span>
-                    <span>{item.dayLabel}</span>
-                  </div>
+                  {item.category !== "plates" && (
+                    <div className="menu-card-tags">
+                      <span>{item.category === "bowls" ? "Warm bowl" : "Quick bite"}</span>
+                    </div>
+                  )}
                   <div className="menu-card-footer">
                     <strong>{formatMoney(item.price)}</strong>
                     <div className="card-order-row">
@@ -598,6 +734,67 @@ function App() {
   }
 
   function renderOrderSection() {
+    if (isReviewingOrder) {
+      return (
+        <section className="order-review page-shell" aria-labelledby="order-review-heading">
+          <div className="section-heading">
+            <p className="eyebrow">Almost there</p>
+            <h2 id="order-review-heading">Review your order</h2>
+            <p>Are you done with your selection? Check the details before sending it to the kitchen.</p>
+          </div>
+
+          <div className="order-review-card">
+            <div className="order-review-items">
+              <h3>Your selection</h3>
+              {selectedItems.map((item) => (
+                <div className="order-review-row" key={item.id}>
+                  <span>{item.quantity} × {item.name}</span>
+                  <strong>{formatMoney(item.lineTotal)}</strong>
+                </div>
+              ))}
+              <div className="order-review-total">
+                <span>{itemCount} items · Total</span>
+                <strong>{formatMoney(orderTotal)}</strong>
+              </div>
+            </div>
+
+            <div className="order-review-customer">
+              <h3>Pickup details</h3>
+              <dl>
+                <div><dt>Name</dt><dd>{order.customerName}</dd></div>
+                <div><dt>Phone</dt><dd>{order.phone}</dd></div>
+                {order.office ? <div><dt>Office or pickup</dt><dd>{order.office}</dd></div> : null}
+                {order.pickupTime ? <div><dt>Pickup time</dt><dd>{order.pickupTime}</dd></div> : null}
+                <div><dt>Payment</dt><dd>{paymentOptions.find((option) => option.value === order.paymentMethod)?.label}</dd></div>
+                {order.note ? <div><dt>Kitchen note</dt><dd>{order.note}</dd></div> : null}
+              </dl>
+            </div>
+
+            {errorMessage ? <p className="status error" role="alert">{errorMessage}</p> : null}
+
+            <div className="order-review-actions">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setIsReviewingOrder(false)}
+                disabled={submittingOrder}
+              >
+                Add more
+              </button>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={handleConfirmOrder}
+                disabled={submittingOrder}
+              >
+                {submittingOrder ? "Sending order..." : "Place order"}
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section className="order-layout page-shell" id="order-panel">
         <div className="order-copy">
@@ -625,13 +822,39 @@ function App() {
             {selectedItems.length ? (
               selectedItems.map((item) => (
                 <div className="selected-item" key={item.id}>
-                  <div>
-                    <strong>
-                      {item.quantity} x {item.name}
-                    </strong>
+                  <div className="selected-item-info">
+                    <strong>{item.name}</strong>
                     <p>{item.dayLabel}</p>
+                    <span>{formatMoney(item.lineTotal)}</span>
                   </div>
-                  <span>{formatMoney(item.lineTotal)}</span>
+                  <div className="selected-item-actions">
+                    <div className="order-quantity-control" role="group" aria-label={`Quantity for ${item.name}`}>
+                      <button
+                        type="button"
+                        aria-label={`Decrease ${item.name} quantity`}
+                        onClick={() => updateQuantity(item.id, -1)}
+                        disabled={item.quantity <= 1}
+                      >
+                        −
+                      </button>
+                      <span className="order-quantity" aria-live="polite">{item.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Increase ${item.name} quantity`}
+                        onClick={() => updateQuantity(item.id, 1)}
+                        disabled={item.quantity >= 25}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="remove-order-item"
+                      onClick={() => updateQuantity(item.id, -item.quantity)}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               ))
             ) : (
@@ -706,14 +929,31 @@ function App() {
               />
             </label>
 
-            {statusMessage ? <p className="status success">{statusMessage}</p> : null}
-            {errorMessage ? <p className="status error">{errorMessage}</p> : null}
+            {errorMessage ? <p className="status error" role="alert">{errorMessage}</p> : null}
 
             <button className="primary-button" type="submit" disabled={submittingOrder}>
               {submittingOrder ? "Sending order..." : "Place order"}
             </button>
           </form>
         </div>
+      </section>
+    );
+  }
+
+  function renderConfirmationSection() {
+    const orderNumber = readConfirmationOrderNumber();
+
+    return (
+      <section className="order-confirmation page-shell" aria-labelledby="confirmation-heading">
+        <div className="confirmation-mark" aria-hidden="true">✓</div>
+        <p className="eyebrow">Order received</p>
+        <h2 id="confirmation-heading">Your order is confirmed.</h2>
+        <p className="confirmation-copy">Your order has been saved. Keep this number handy if you need to ask about it.</p>
+        <div className="confirmation-number">
+          <span>Order number</span>
+          <strong>{orderNumber || "Unavailable"}</strong>
+        </div>
+        <a className="hero-cta" href={routes.menu}>Order something else</a>
       </section>
     );
   }
@@ -732,6 +972,25 @@ function App() {
             <p>WhatsApp orders: {settings?.whatsAppNumber}</p>
           </div>
           <a className="hero-cta" href={routes.order}>Start your order</a>
+        </section>
+        <section className="location-map-section" aria-labelledby="location-map-heading">
+          <div className="location-map-heading">
+            <div>
+              <p className="eyebrow">Find us</p>
+              <h3 id="location-map-heading">CHIYA BHOOT, Sanepa</h3>
+            </div>
+            <a href="https://share.google/WYFS1fs4RVgo8bvut" target="_blank" rel="noreferrer">
+              Open in Google Maps
+            </a>
+          </div>
+          <iframe
+            className="location-map"
+            title="Map showing CHIYA BHOOT in Sanepa, Lalitpur"
+            src="https://www.google.com/maps?q=CHIYA%20BHOOT%2C%20Sanepa%2C%20Lalitpur&output=embed"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
         </section>
       </section>
     );
@@ -1014,6 +1273,70 @@ function App() {
             </label>
           </div>
 
+          <section className="admin-banner-section" aria-labelledby="admin-banner-heading">
+            <div>
+              <p className="eyebrow">Homepage</p>
+              <h3 id="admin-banner-heading">Hero banners</h3>
+              <p>Update each banner&apos;s copy and photo. Changes appear on the homepage after saving.</p>
+            </div>
+            <div className="admin-banner-list">
+              {(adminSettings?.banners || []).map((banner, index) => (
+                <article className="admin-banner-card" key={banner.id}>
+                  <div className="admin-banner-heading">
+                    <h4>Banner {index + 1}</h4>
+                    <img className="admin-banner-preview" src={banner.image} alt={`Preview of banner ${index + 1}`} />
+                  </div>
+                  <div className="admin-banner-fields">
+                    <label>
+                      Eyebrow
+                      <input
+                        value={banner.eyebrow}
+                        maxLength={100}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "eyebrow", event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Headline
+                      <input
+                        value={banner.title}
+                        maxLength={180}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "title", event.target.value)}
+                      />
+                    </label>
+                    <label className="full-width">
+                      Description
+                      <textarea
+                        value={banner.copy}
+                        rows="3"
+                        maxLength={500}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "copy", event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Button text
+                      <input
+                        value={banner.cta}
+                        maxLength={50}
+                        onChange={(event) => handleAdminBannerChange(banner.id, "cta", event.target.value)}
+                      />
+                    </label>
+                    <label className="full-width">
+                      Banner photo
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        onChange={(event) => handleBannerPhotoUpload(event, banner.id)}
+                        disabled={uploadingPhotoFor === banner.id}
+                      />
+                      <span className="admin-banner-help">JPEG, PNG, WebP, or AVIF; maximum 8 MB.</span>
+                      {uploadingPhotoFor === banner.id ? <span role="status">Uploading photo...</span> : null}
+                    </label>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
           <div className="admin-day-list">
             {adminDraft.map((day) => (
               <article className="admin-day-card" key={day.id}>
@@ -1113,6 +1436,44 @@ function App() {
     );
   }
 
+  async function handleOrderAction(order, action) {
+    if (action === "delete") {
+      const customerName = order.customer?.customerName || "this customer";
+      if (!window.confirm(`Delete the unpaid order for ${customerName}? This cannot be undone.`)) return;
+    }
+
+    setOrdersActionError("");
+    setOrdersActionMessage("");
+    setOrderAction({ id: order.id, action });
+
+    const markPaid = action === "paid";
+    try {
+      const data = await fetchJson("/api/orders", {
+        method: markPaid ? "PATCH" : "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${user?.token || ""}`,
+        },
+        body: JSON.stringify(markPaid ? { id: order.id, paid: true } : { id: order.id }),
+      });
+
+      setOrders((current) =>
+        markPaid
+          ? current.map((currentOrder) =>
+              currentOrder.id === order.id ? { ...currentOrder, paid: true } : currentOrder,
+            )
+          : current.filter((currentOrder) => currentOrder.id !== order.id),
+      );
+      setOrdersActionMessage(data.message || (markPaid ? "Order marked as paid." : "Unpaid order deleted."));
+    } catch (error) {
+      setOrdersActionError(
+        getApiErrorMessage(error, markPaid ? "Unable to update payment status." : "Unable to delete order."),
+      );
+    } finally {
+      setOrderAction(null);
+    }
+  }
+
   function renderAdminOrdersSection() {
     return (
       <section className="admin-shell page-shell">
@@ -1151,42 +1512,101 @@ function App() {
             <p className="status error">{ordersError}</p>
           ) : (
             <>
-              <h4>Today's orders</h4>
-              <table className="orders-table">
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Customer</th>
-                    <th>Phone</th>
-                    <th>Items</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    const todayKey = new Date().toISOString().slice(0, 10);
-                    const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
+              {ordersActionMessage ? <p className="status success" role="status">{ordersActionMessage}</p> : null}
+              {ordersActionError ? <p className="status error" role="alert">{ordersActionError}</p> : null}
+              <h4>Today&apos;s orders</h4>
+              <div
+                className="orders-table-scroll"
+                role="region"
+                aria-label="Today's orders; scroll horizontally to see all columns"
+                tabIndex={0}
+              >
+                <table className="orders-table orders-table-detail">
+                  <thead>
+                    <tr>
+                      <th scope="col">Time</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Phone</th>
+                      <th scope="col">Items ordered</th>
+                      <th scope="col">Customer note</th>
+                      <th scope="col">Total</th>
+                      <th scope="col">Payment status</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(() => {
+                      const todayKey = new Date().toISOString().slice(0, 10);
+                      const todays = orders.filter((o) => o.createdAt && o.createdAt.slice(0, 10) === todayKey);
 
-                    if (!todays.length) {
-                      return (
-                        <tr>
-                          <td colSpan={5}>No orders received today.</td>
+                      if (!todays.length) {
+                        return (
+                          <tr>
+                            <td colSpan={8}>No orders received today.</td>
+                          </tr>
+                        );
+                      }
+
+                      return todays.map((o) => (
+                        <tr key={o.id}>
+                          <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
+                          <td>{o.customer?.customerName}</td>
+                          <td>{o.customer?.phone}</td>
+                          <td>
+                            {o.items?.length ? (
+                              <ul className="order-items-list">
+                                {o.items.map((item, index) => (
+                                  <li key={`${item.id || item.name}-${index}`}>
+                                    <span>{item.name}</span>
+                                    <strong>× {item.quantity}</strong>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="order-customer-note">{o.customer?.note || "No note"}</td>
+                          <td>{formatMoney(o.total)}</td>
+                          <td>
+                            {o.paid ? (
+                              <span className="order-payment-badge is-paid">Paid</span>
+                            ) : (
+                              <div className="order-payment-controls">
+                                <span className="order-payment-badge is-unpaid">Unpaid</span>
+                                <button
+                                  type="button"
+                                  className="order-action-button"
+                                  onClick={() => handleOrderAction(o, "paid")}
+                                  disabled={Boolean(orderAction)}
+                                  aria-label={`Mark ${o.customer?.customerName || "order"} as paid`}
+                                >
+                                  {orderAction?.id === o.id && orderAction.action === "paid" ? "Saving…" : "Mark paid"}
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            {o.paid ? (
+                              <span className="order-action-note">Paid orders are retained</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="order-action-button order-delete-button"
+                                onClick={() => handleOrderAction(o, "delete")}
+                                disabled={Boolean(orderAction)}
+                                aria-label={`Delete unpaid order for ${o.customer?.customerName || "customer"}`}
+                              >
+                                {orderAction?.id === o.id && orderAction.action === "delete" ? "Deleting…" : "Delete"}
+                              </button>
+                            )}
+                          </td>
                         </tr>
-                      );
-                    }
-
-                    return todays.map((o) => (
-                      <tr key={o.id}>
-                        <td>{new Date(o.createdAt).toLocaleTimeString("en-NP", { hour: "2-digit", minute: "2-digit" })}</td>
-                        <td>{o.customer?.customerName}</td>
-                        <td>{o.customer?.phone}</td>
-                        <td>{o.items?.reduce((s, i) => s + (i.quantity || 0), 0)}</td>
-                        <td>{formatMoney(o.total)}</td>
-                      </tr>
-                    ));
-                  })()}
-                </tbody>
-              </table>
+                      ));
+                    })()}
+                  </tbody>
+                </table>
+              </div>
 
               <h4 style={{ marginTop: 16 }}>Daily summary</h4>
               <table className="orders-table">
@@ -1238,17 +1658,8 @@ function App() {
     return (
       <footer className="site-footer">
         <div className="footer-brand">
-          <span className="brand-mark" aria-hidden="true">
-            <span className="brand-cup" />
-            <span className="brand-steam steam-one" />
-            <span className="brand-steam steam-two" />
-            <span className="brand-eye eye-one" />
-            <span className="brand-eye eye-two" />
-          </span>
-          <div>
-            <strong>चिया भूत</strong>
-            <p>Cozy Nepali-English fusion comfort for Sanepa office hours.</p>
-          </div>
+          <img src={footerLogo} alt="चिया भूत logo" className="footer-logo" />
+          <p>Cozy Nepali-English fusion comfort for Sanepa office hours.</p>
         </div>
         <nav className="footer-links">
           <a href={routes.home}>Home</a>
@@ -1270,6 +1681,8 @@ function App() {
         return renderWorkSection();
       case routes.order:
         return renderOrderSection();
+      case routes.confirmation:
+        return renderConfirmationSection();
       case routes.location:
         return renderLocationSection();
       case routes.about:
@@ -1306,7 +1719,7 @@ function App() {
         <nav className="nav-left">
           <a className="brand" href={routes.home}>
             <span className="brand-mark" aria-hidden="true">
-              <img src={logo} alt="चिया भूत logo" className="brand-logo" />
+              <img src={footerLogo} alt="चिया भूत logo" className="brand-logo" />
             </span>
             <span className="brand-text">
               <strong>चिया भूत</strong>
@@ -1339,6 +1752,18 @@ function App() {
           )}
         </div>
       </header>
+
+      {currentRoute !== routes.confirmation && currentRoute !== routes.adminOrders ? (
+        <a className="cart-link" href={routes.order} aria-label={`Shopping cart, ${itemCount} items`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6" />
+            <circle cx="10" cy="20" r="1" />
+            <circle cx="18" cy="20" r="1" />
+          </svg>
+          <span>Cart</span>
+          <span className="cart-count" aria-hidden="true">{itemCount}</span>
+        </a>
+      ) : null}
 
       {renderCurrentPage()}
       {renderFooter()}

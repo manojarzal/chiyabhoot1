@@ -6,9 +6,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
 import { createUser, verifyUserPassword } from "./db.js";
-import { createStoredOrder, getStoredOrders } from "./order-store.js";
+import { createStoredOrder, deleteUnpaidStoredOrder, getStoredOrders, markStoredOrderPaid } from "./order-store.js";
 import { createAdminToken, isValidAdminToken } from "./admin-auth.js";
 import { buildWhatsAppMessage, forwardOrderToWebhook } from "./order-delivery.js";
+import { getStoredMenu, saveStoredMenu } from "./menu-store.js";
+import { normalizeMenuContent } from "./menu-content.js";
 import {
   getProductImage,
   isSupportedProductImageType,
@@ -31,7 +33,7 @@ function sendJson(response, statusCode, payload) {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
   });
   response.end(JSON.stringify(payload));
@@ -94,7 +96,7 @@ const server = createServer(async (request, response) => {
     if (request.method === "OPTIONS") {
       response.writeHead(204, {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
       });
       response.end();
@@ -104,14 +106,16 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
 
     if (request.method === "GET" && url.pathname === "/api/menu") {
-      const menuData = await readJson(menuFilePath);
+      const fallbackMenu = await readJson(menuFilePath);
+      const menuData = await getStoredMenu(fallbackMenu);
       sendJson(response, 200, menuData);
       return;
     }
 
     if (request.method === "POST" && url.pathname === "/api/orders") {
       const body = await parseRequestBody(request);
-      const menuData = await readJson(menuFilePath);
+      const fallbackMenu = await readJson(menuFilePath);
+      const menuData = await getStoredMenu(fallbackMenu);
 
       if (!body.customer?.customerName || !body.customer?.phone || !body.items?.length) {
         sendJson(response, 400, { error: "Customer name, phone, and selected items are required." });
@@ -176,6 +180,60 @@ const server = createServer(async (request, response) => {
         sendJson(response, 200, { orders });
       } catch {
         sendJson(response, 500, { error: "Unable to read orders." });
+      }
+      return;
+    }
+
+    if ((request.method === "PATCH" || request.method === "DELETE") && url.pathname === "/api/orders") {
+      const authorization = request.headers.authorization || "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!isValidAdminToken(token)) {
+        sendJson(response, 401, { error: "Admin authorization is required." });
+        return;
+      }
+
+      let body;
+      try {
+        body = await parseRequestBody(request);
+      } catch {
+        sendJson(response, 400, { error: "Invalid request body." });
+        return;
+      }
+
+      const orderId = typeof body?.id === "string" ? body.id.trim() : "";
+      if (!orderId || orderId.length > 200) {
+        sendJson(response, 400, { error: "A valid order ID is required." });
+        return;
+      }
+
+      if (request.method === "PATCH") {
+        if (body?.paid !== true) {
+          sendJson(response, 400, { error: "Set paid to true to mark this order as paid." });
+          return;
+        }
+
+        try {
+          const order = await markStoredOrderPaid(orderId);
+          if (!order) {
+            sendJson(response, 404, { error: "Order not found." });
+            return;
+          }
+          sendJson(response, 200, { message: "Order marked as paid.", order });
+        } catch {
+          sendJson(response, 500, { error: "Unable to update order payment status." });
+        }
+        return;
+      }
+
+      try {
+        const deleted = await deleteUnpaidStoredOrder(orderId);
+        if (!deleted) {
+          sendJson(response, 409, { error: "Only unpaid orders can be deleted; this order may already be paid or missing." });
+          return;
+        }
+        sendJson(response, 200, { message: "Unpaid order deleted." });
+      } catch {
+        sendJson(response, 500, { error: "Unable to delete order." });
       }
       return;
     }
@@ -319,37 +377,20 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      if (!Array.isArray(body.menuDays) || !body.settings) {
-        sendJson(response, 400, { error: "Menu days and settings are required." });
+      const fallbackMenu = await readJson(menuFilePath);
+      const currentMenu = await getStoredMenu(fallbackMenu);
+      let normalizedMenu;
+      try {
+        normalizedMenu = normalizeMenuContent(body, currentMenu);
+      } catch (error) {
+        sendJson(response, 400, { error: error.message || "Invalid admin settings." });
         return;
       }
 
-      const normalizedMenu = {
-        settings: {
-          restaurantName: body.settings.restaurantName || "Bhancha 6",
-          location: body.settings.location || "Sanepa, Lalitpur, Nepal",
-          pickupWindow: body.settings.pickupWindow || "11:30 AM - 3:00 PM",
-          whatsAppNumber: body.settings.whatsAppNumber || "",
-          webhookUrl: body.settings.webhookUrl || "",
-        },
-        menuDays: body.menuDays.map((day) => ({
-          id: day.id,
-          dayLabel: day.dayLabel,
-          date: day.date,
-          note: day.note,
-          items: day.items.map((item) => ({
-            id: item.id,
-            name: item.name,
-            description: item.description,
-            price: Number(item.price) || 0,
-            photo: item.photo || "",
-          })),
-        })),
-      };
-
+      await saveStoredMenu(normalizedMenu);
       await writeJson(menuFilePath, normalizedMenu);
       sendJson(response, 200, {
-        message: "Menu, contact info, and webhook settings updated.",
+        message: "Menu, banners, contact info, and webhook settings updated.",
         ...normalizedMenu,
       });
       return;

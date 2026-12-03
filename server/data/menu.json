@@ -4,7 +4,33 @@
     "location": "Sanepa, Lalitpur, Nepal",
     "pickupWindow": "11:30 AM - 3:00 PM",
     "whatsAppNumber": "+9779800000006",
-    "webhookUrl": ""
+    "webhookUrl": "",
+    "banners": [
+      {
+        "id": "banner-1",
+        "eyebrow": "Chiya, comfort, and office breaks",
+        "title": "चिया भूत IS POURING WARM ENERGY",
+        "copy": "A Nepali-English fusion cafe vibe with rotating comfort food, chai-time warmth, and quick weekday ordering for office teams around Lalitpur.",
+        "cta": "Order now",
+        "image": "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?auto=format&fit=crop&w=1600&q=80"
+      },
+      {
+        "id": "banner-2",
+        "eyebrow": "This week at चिया भूत",
+        "title": "SUNDAY MENU READY",
+        "copy": "Fast plates, warm bowls, and a simple online flow that gets lunch to the kitchen without the back-and-forth.",
+        "cta": "Explore menu",
+        "image": "https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=1600&q=80"
+      },
+      {
+        "id": "banner-3",
+        "eyebrow": "Lunch for work",
+        "title": "ORDER FAST. PICK UP EASY.",
+        "copy": "Built for office teams that want chiya, comfort, and lunch sorted quickly, with cash or online payment and WhatsApp-ready order routing.",
+        "cta": "For work",
+        "image": "https://images.unsplash.com/photo-1565299507177-b0ac66763828?auto=format&fit=crop&w=1600&q=80"
+      }
+    ]
   },
   "menuDays": [
     {
