@@ -1487,6 +1487,15 @@ function App() {
           <a href={routes.menu}>Our Menu</a>
           <a href={routes.work}>For Work</a>
           <a href={routes.order}>Order</a>
+          <a className="cart-link" href={routes.order} aria-label={`Shopping cart, ${itemCount} items`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6" />
+              <circle cx="10" cy="20" r="1" />
+              <circle cx="18" cy="20" r="1" />
+            </svg>
+            <span>Cart</span>
+            <span className="cart-count" aria-hidden="true">{itemCount}</span>
+          </a>
           <a href={routes.location}>Location</a>
           {user?.isAdmin ? <>
             <a href={routes.admin}>Admin</a>
