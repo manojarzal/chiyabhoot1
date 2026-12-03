@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import formidable from "formidable";
 import { createUser, verifyUserPassword } from "./db.js";
-import { createStoredOrder, getStoredOrders } from "./order-store.js";
+import { createStoredOrder, deleteUnpaidStoredOrder, getStoredOrders, markStoredOrderPaid } from "./order-store.js";
 import { createAdminToken, isValidAdminToken } from "./admin-auth.js";
 import { buildWhatsAppMessage, forwardOrderToWebhook } from "./order-delivery.js";
 import { getStoredMenu, saveStoredMenu } from "./menu-store.js";
@@ -33,7 +33,7 @@ function sendJson(response, statusCode, payload) {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
   });
   response.end(JSON.stringify(payload));
@@ -96,7 +96,7 @@ const server = createServer(async (request, response) => {
     if (request.method === "OPTIONS") {
       response.writeHead(204, {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
       });
       response.end();
@@ -180,6 +180,60 @@ const server = createServer(async (request, response) => {
         sendJson(response, 200, { orders });
       } catch {
         sendJson(response, 500, { error: "Unable to read orders." });
+      }
+      return;
+    }
+
+    if ((request.method === "PATCH" || request.method === "DELETE") && url.pathname === "/api/orders") {
+      const authorization = request.headers.authorization || "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!isValidAdminToken(token)) {
+        sendJson(response, 401, { error: "Admin authorization is required." });
+        return;
+      }
+
+      let body;
+      try {
+        body = await parseRequestBody(request);
+      } catch {
+        sendJson(response, 400, { error: "Invalid request body." });
+        return;
+      }
+
+      const orderId = typeof body?.id === "string" ? body.id.trim() : "";
+      if (!orderId || orderId.length > 200) {
+        sendJson(response, 400, { error: "A valid order ID is required." });
+        return;
+      }
+
+      if (request.method === "PATCH") {
+        if (body?.paid !== true) {
+          sendJson(response, 400, { error: "Set paid to true to mark this order as paid." });
+          return;
+        }
+
+        try {
+          const order = await markStoredOrderPaid(orderId);
+          if (!order) {
+            sendJson(response, 404, { error: "Order not found." });
+            return;
+          }
+          sendJson(response, 200, { message: "Order marked as paid.", order });
+        } catch {
+          sendJson(response, 500, { error: "Unable to update order payment status." });
+        }
+        return;
+      }
+
+      try {
+        const deleted = await deleteUnpaidStoredOrder(orderId);
+        if (!deleted) {
+          sendJson(response, 409, { error: "Only unpaid orders can be deleted; this order may already be paid or missing." });
+          return;
+        }
+        sendJson(response, 200, { message: "Unpaid order deleted." });
+      } catch {
+        sendJson(response, 500, { error: "Unable to delete order." });
       }
       return;
     }

@@ -230,6 +230,9 @@ function App() {
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
+  const [ordersActionError, setOrdersActionError] = useState("");
+  const [ordersActionMessage, setOrdersActionMessage] = useState("");
+  const [orderAction, setOrderAction] = useState(null);
 
   useEffect(() => {
     async function loadOrdersIfAdmin() {
@@ -1433,6 +1436,44 @@ function App() {
     );
   }
 
+  async function handleOrderAction(order, action) {
+    if (action === "delete") {
+      const customerName = order.customer?.customerName || "this customer";
+      if (!window.confirm(`Delete the unpaid order for ${customerName}? This cannot be undone.`)) return;
+    }
+
+    setOrdersActionError("");
+    setOrdersActionMessage("");
+    setOrderAction({ id: order.id, action });
+
+    const markPaid = action === "paid";
+    try {
+      const data = await fetchJson("/api/orders", {
+        method: markPaid ? "PATCH" : "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${user?.token || ""}`,
+        },
+        body: JSON.stringify(markPaid ? { id: order.id, paid: true } : { id: order.id }),
+      });
+
+      setOrders((current) =>
+        markPaid
+          ? current.map((currentOrder) =>
+              currentOrder.id === order.id ? { ...currentOrder, paid: true } : currentOrder,
+            )
+          : current.filter((currentOrder) => currentOrder.id !== order.id),
+      );
+      setOrdersActionMessage(data.message || (markPaid ? "Order marked as paid." : "Unpaid order deleted."));
+    } catch (error) {
+      setOrdersActionError(
+        getApiErrorMessage(error, markPaid ? "Unable to update payment status." : "Unable to delete order."),
+      );
+    } finally {
+      setOrderAction(null);
+    }
+  }
+
   function renderAdminOrdersSection() {
     return (
       <section className="admin-shell page-shell">
@@ -1471,7 +1512,9 @@ function App() {
             <p className="status error">{ordersError}</p>
           ) : (
             <>
-              <h4>Today's orders</h4>
+              {ordersActionMessage ? <p className="status success" role="status">{ordersActionMessage}</p> : null}
+              {ordersActionError ? <p className="status error" role="alert">{ordersActionError}</p> : null}
+              <h4>Today&apos;s orders</h4>
               <div
                 className="orders-table-scroll"
                 role="region"
@@ -1487,6 +1530,8 @@ function App() {
                       <th scope="col">Items ordered</th>
                       <th scope="col">Customer note</th>
                       <th scope="col">Total</th>
+                      <th scope="col">Payment status</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1497,7 +1542,7 @@ function App() {
                       if (!todays.length) {
                         return (
                           <tr>
-                            <td colSpan={6}>No orders received today.</td>
+                            <td colSpan={8}>No orders received today.</td>
                           </tr>
                         );
                       }
@@ -1523,6 +1568,39 @@ function App() {
                           </td>
                           <td className="order-customer-note">{o.customer?.note || "No note"}</td>
                           <td>{formatMoney(o.total)}</td>
+                          <td>
+                            {o.paid ? (
+                              <span className="order-payment-badge is-paid">Paid</span>
+                            ) : (
+                              <div className="order-payment-controls">
+                                <span className="order-payment-badge is-unpaid">Unpaid</span>
+                                <button
+                                  type="button"
+                                  className="order-action-button"
+                                  onClick={() => handleOrderAction(o, "paid")}
+                                  disabled={Boolean(orderAction)}
+                                  aria-label={`Mark ${o.customer?.customerName || "order"} as paid`}
+                                >
+                                  {orderAction?.id === o.id && orderAction.action === "paid" ? "Saving…" : "Mark paid"}
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            {o.paid ? (
+                              <span className="order-action-note">Paid orders are retained</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="order-action-button order-delete-button"
+                                onClick={() => handleOrderAction(o, "delete")}
+                                disabled={Boolean(orderAction)}
+                                aria-label={`Delete unpaid order for ${o.customer?.customerName || "customer"}`}
+                              >
+                                {orderAction?.id === o.id && orderAction.action === "delete" ? "Deleting…" : "Delete"}
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       ));
                     })()}

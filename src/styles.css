@@ -1111,7 +1111,7 @@ textarea {
 }
 
 .orders-table-detail {
-  min-width: 760px;
+  min-width: 940px;
 }
 
 .orders-table th,
@@ -1146,6 +1146,75 @@ textarea {
 .order-items-list strong {
   flex: 0 0 auto;
   color: var(--green);
+}
+
+.order-payment-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.order-payment-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.order-payment-badge.is-paid {
+  background: var(--green);
+  color: var(--surface);
+}
+
+.order-payment-badge.is-unpaid {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.order-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.order-action-button:hover:not(:disabled) {
+  background: var(--surface-soft);
+}
+
+.order-action-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.order-delete-button {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.order-delete-button:hover:not(:disabled) {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.order-action-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .order-customer-note {
